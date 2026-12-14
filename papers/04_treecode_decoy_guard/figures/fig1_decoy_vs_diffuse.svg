@@ -30,10 +30,10 @@
 <text x="351.0" y="154.4" text-anchor="middle" font-size="10" font-weight="bold" fill="#2D343C">0.998</text>
 <text x="325.0" y="408" text-anchor="middle" font-size="11" fill="#2D343C">Samuelson</text>
 <text x="325.0" y="422" text-anchor="middle" font-size="11" fill="#2D343C">(beta=7.81)</text>
-<rect x="417.0" y="385.9" width="46" height="4.1" fill="#C02A2A" stroke="#2D343C" stroke-width="0.9"/>
-<text x="440.0" y="380.9" text-anchor="middle" font-size="10" font-weight="bold" fill="#2D343C">0.018</text>
+<rect x="417.0" y="386.6" width="46" height="3.4" fill="#C02A2A" stroke="#2D343C" stroke-width="0.9"/>
+<text x="440.0" y="381.6" text-anchor="middle" font-size="10" font-weight="bold" fill="#2D343C">0.015</text>
 <rect x="469.0" y="388.0" width="46" height="2.0" fill="#7A3E9D" stroke="#2D343C" stroke-width="0.9"/>
-<text x="492.0" y="383.0" text-anchor="middle" font-size="10" font-weight="bold" fill="#2D343C">0.008</text>
+<text x="492.0" y="383.0" text-anchor="middle" font-size="10" font-weight="bold" fill="#2D343C">0.001</text>
 <text x="466.0" y="408" text-anchor="middle" font-size="11" fill="#2D343C">Outlier Guard</text>
 <text x="466.0" y="422" text-anchor="middle" font-size="11" fill="#2D343C">(Ours, +1f)</text>
 <rect x="344" y="72" width="206" height="44" fill="#FFFFFF" fill-opacity="0.95" stroke="#CCCCCC"/>

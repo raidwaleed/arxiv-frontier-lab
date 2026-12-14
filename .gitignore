@@ -28,6 +28,7 @@ htmlcov/
 *.sqlite3
 *.tmp
 *.log
+!runpod/runpod_results/patch_verify.log
 
 # OS / editor metadata
 .DS_Store

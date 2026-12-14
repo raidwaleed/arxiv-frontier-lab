@@ -157,6 +157,8 @@ class TestRunPodKitStatic(unittest.TestCase):
         sh_path = RUNPOD_DIR / "run_all_on_runpod.sh"
         self.assertTrue(sh_path.is_file(), "run_all_on_runpod.sh missing")
         self.assertTrue(os.access(sh_path, os.X_OK), "run_all_on_runpod.sh not executable")
+        sh_txt = sh_path.read_text(encoding="utf-8")
+        self.assertIn("PIP_BREAK_SYSTEM_PACKAGES=1", sh_txt)
         proc = subprocess.run(["bash", "-n", str(sh_path)], capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, f"bash -n failed: {proc.stderr}")
 
@@ -247,14 +249,16 @@ class TestRunPodDryRuns(unittest.TestCase):
                 prose["outlier_guard_4bit_p2p"]["vram_compression_vs_fp16"], 1.8
             )
 
-            # Decoy needle: Vanilla misses (0.0), 1-Float Guard catches (1.0)
+            # Decoy needle: MUST land in multi-token leaf (never singleton!), Vanilla misses (0.0), 1-Float Guard catches (1.0)
             decoy = b["real_kv_decoy_needle"]
+            self.assertGreaterEqual(decoy["diagnostics"]["decoy_leaf_size"], 32)
             self.assertEqual(decoy["vanilla_birch_tc"]["needle_p2p_recall"], 0.0)
             self.assertEqual(decoy["outlier_guard_1float"]["needle_p2p_recall"], 1.0)
             self.assertLess(decoy["outlier_guard_1float"]["rel_l2"], 0.05)
 
             # 5th-PC orthogonal needle: BOTH Vanilla AND Samuelson miss (0.0), 1-Float Guard catches (1.0)!
             pc5 = b["real_kv_5th_pc_orthogonal_needle"]
+            self.assertGreaterEqual(pc5["diagnostics"]["leaf_size"], 32)
             self.assertAlmostEqual(pc5["diagnostics"]["rank4_sigma_hat"], 0.0, places=6)
             self.assertEqual(pc5["vanilla_birch_tc"]["needle_p2p_recall"], 0.0)
             self.assertEqual(pc5["samuelson_beta"]["needle_p2p_recall"], 0.0)
@@ -319,11 +323,50 @@ class TestRunPodDryRuns(unittest.TestCase):
                     "BOL-Adapt",
                     "BOL-Div",
                     "BOL-AdaptDiv",
+                    "BOL-AdaptDiv (c_max=2.0)",
                     "GP-BO (Kriging Believer)",
                     "Random Search",
                 ):
                     self.assertIn(m_name, methods)
                     self.assertGreaterEqual(methods[m_name]["final_regret_mean"], 0.0)
+                self.assertLessEqual(
+                    methods["BOL-AdaptDiv (c_max=2.0)"]["mean_c_t"], 2.0001
+                )
+
+    def test_02_vlm_kv_byte_measurement_with_mock_dynamic_cache(self) -> None:
+        """Regression test for RTX 4090 Run #1 AttributeError on DynamicCache byte accounting."""
+        import importlib.util
+        import types
+        import numpy as np
+
+        spec = importlib.util.spec_from_file_location(
+            "vlm_val_mod", RUNPOD_DIR / "02_validate_question_first_vlm.py"
+        )
+        assert spec is not None and spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        # Ensure broken method name is never referenced in script
+        src_txt = (RUNPOD_DIR / "02_validate_question_first_vlm.py").read_text(encoding="utf-8")
+        self.assertNotIn("measure_kv_bytes", src_txt)
+
+        # 1. MockDynamicCache (transformers v4.4x key_cache/value_cache layout)
+        ks = [np.zeros((1, 2, 16, 8), dtype=np.float16) for _ in range(3)]
+        vs = [np.zeros((1, 2, 16, 8), dtype=np.float16) for _ in range(3)]
+        expected_bytes = 3 * 2 * (1 * 2 * 16 * 8 * 2)
+        mock_v44 = mod.MockDynamicCache(ks, vs)
+        self.assertEqual(mod._measure_kv_cache_bytes(mock_v44), expected_bytes)
+
+        # 2. transformers v4.5x+ DynamicCache `.layers` layout
+        mock_v45 = types.SimpleNamespace(
+            layers=[types.SimpleNamespace(keys=k, values=v) for k, v in zip(ks, vs)]
+        )
+        self.assertEqual(mod._measure_kv_cache_bytes(mock_v45), expected_bytes)
+
+        # 3. Legacy tuple-of-tuples layout & None
+        legacy = tuple((k, v) for k, v in zip(ks, vs))
+        self.assertEqual(mod._measure_kv_cache_bytes(legacy), expected_bytes)
+        self.assertEqual(mod._measure_kv_cache_bytes(None), 0)
 
 
 class TestRunPodAPILauncher(unittest.TestCase):

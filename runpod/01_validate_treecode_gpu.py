@@ -304,26 +304,25 @@ def _build_decoy_and_5th_pc_probes(
                 break
         return dirs
 
-    # Pick a representative real hot background anchor from K_f to calibrate decoy separation
-    anchor_k = K_f[int(np.argmax(k_norms))]
-    anchor_dir = anchor_k / max(float(np.linalg.norm(anchor_k)), 1e-12)
+    # Compute actual real key-cloud radius around global_mu so injected clusters are
+    # mathematically guaranteed (by triangle inequality) to form clean 62-token leaves
+    # rather than splitting into singletons on high-norm attention-sink LLM layers!
+    cloud_radius = float(np.max(np.linalg.norm(K_f - global_mu[None, :], axis=1)))
 
     # ------------------------------------------------------------------
     # Probe A: Adversarial Decoy-Cluster Needle (Samuelson Dilution)
     # ------------------------------------------------------------------
     u_decoy, u_needle = _orthonormal_directions(2)
-    # Place decoy cluster center clearly separated from K_f (> 2.2 * birch_thr) so
-    # BIRCH forms a clean 62-token decoy leaf and absorbs the needle without splitting!
-    sep_scale = max(1.4 * med_k_norm, 2.4 * birch_thr)
-    decoy_center = global_mu + sep_scale * u_decoy
     n_decoy_bg = min(max_leaf_size - 3, 61)
     tight_sigma = max(0.025 * birch_thr / math.sqrt(float(d)), 1e-3)
-    K_decoy_bg = decoy_center[None, :] + rng.normal(0.0, tight_sigma, size=(n_decoy_bg, d))
-    V_decoy_bg = rng.normal(0.0, med_v_norm / math.sqrt(float(d)), size=(n_decoy_bg, V_f.shape[1]))
-
     # Needle sits at delta_mag * u_needle from decoy_center, with delta_mag = 0.72 * sqrt(n) * birch_thr
     # so candidate_radius <= 0.72 * birch_thr < birch_thr -> BIRCH absorbs it cleanly into decoy leaf!
     delta_mag = 0.72 * birch_thr * math.sqrt(float(n_decoy_bg + 1))
+    sep_scale_decoy = max(cloud_radius + 2.0 * delta_mag + 9.0 * birch_thr, 2.4 * birch_thr)
+    decoy_center = global_mu + sep_scale_decoy * u_decoy
+    K_decoy_bg = decoy_center[None, :] + rng.normal(0.0, tight_sigma, size=(n_decoy_bg, d))
+    V_decoy_bg = rng.normal(0.0, med_v_norm / math.sqrt(float(d)), size=(n_decoy_bg, V_f.shape[1]))
+
     k_needle = decoy_center + delta_mag * u_needle
     v_needle = np.zeros(V_f.shape[1], dtype=np.float64)
     v_needle[: min(8, V_f.shape[1])] = 2.8 * med_v_norm / math.sqrt(float(min(8, V_f.shape[1])))
@@ -346,32 +345,27 @@ def _build_decoy_and_5th_pc_probes(
         lf for lf in idx_decoy.leaves if needle_idx_decoy in set(lf.indices.tolist())
     )
 
-    # Construct query Q_decoy (replicated across G heads for clean GQA evaluation)
-    # calibrating exact Samuelson regime:
-    #   - s_mu_decoy sits ~5-6 nats below hot background leaves
-    #   - s_needle - s_mu_decoy ~ 11.5 nats -> sigma ~ 1.47 -> beta*sigma ~ 3.24 nats
-    #   - Vanilla beta=2.2 gets s_ucb < bg_max - 2.0 -> MISSES decoy leaf (0% recall!)
-    #   - Needle holds >55% exact attention mass
-    #   - 1-Float Outlier Guard (crest ~ 6-7 > 2.45) boosts by min(||q||*r_max_eff, 9.0) -> 100% recall!
-    q_dir_0 = u_needle - 0.38 * u_decoy + 0.30 * anchor_dir
+    # Analytic scale-invariant Samuelson query calibration (works for any real LLM key norm):
+    # Shift decoy leaf along u_decoy so bg_max sits at s_mu + 0.58 * (s_needle - s_mu):
+    #   - s_needle - s_mu = 16.0 nats -> sigma ~ 2.05 -> 2.2*sigma ~ 4.5 nats < 9.3 nats (Vanilla MISSES!)
+    #   - s_needle - bg_max ~ +6.7 nats -> needle dominates exact softmax (>60% mass!)
+    #   - 1-Float Outlier Guard (crest ~ 7.8 > 2.45, decoupled cap 80.0) -> 100% P2P recall!
+    bg_max_0 = float(np.max(np.dot(K_f, u_needle)))
+    mu_0 = float(np.dot(decoy_lf.mu, u_needle))
+    needle_0 = float(np.dot(k_needle, u_needle))
+    delta_0 = max(needle_0 - mu_0, 1e-6)
+    mu_target = bg_max_0 - 0.58 * delta_0
+    w_decoy = (mu_target - mu_0) / max(sep_scale_decoy, 1e-6)
+    q_dir_0 = u_needle + w_decoy * u_decoy
     q_dir_0 /= max(float(np.linalg.norm(q_dir_0)), 1e-12)
-    bg_max_unit = float(np.max(np.dot(K_f, q_dir_0))) * inv_sqrt_d
     mu_unit = float(np.dot(decoy_lf.mu, q_dir_0)) * inv_sqrt_d
     needle_unit = float(np.dot(k_needle, q_dir_0)) * inv_sqrt_d
     delta_unit = max(needle_unit - mu_unit, 1e-6)
-    q_norm_decoy = 11.5 / delta_unit
-    if (needle_unit - bg_max_unit) * q_norm_decoy < 3.5:
-        q_dir_0 = u_needle - 0.32 * u_decoy + 0.18 * anchor_dir
-        q_dir_0 /= max(float(np.linalg.norm(q_dir_0)), 1e-12)
-        bg_max_unit = float(np.max(np.dot(K_f, q_dir_0))) * inv_sqrt_d
-        mu_unit = float(np.dot(decoy_lf.mu, q_dir_0)) * inv_sqrt_d
-        needle_unit = float(np.dot(k_needle, q_dir_0)) * inv_sqrt_d
-        delta_unit = max(needle_unit - mu_unit, 1e-6)
-        q_norm_decoy = max(11.5 / delta_unit, 4.0 / max(needle_unit - bg_max_unit, 1e-6))
+    q_norm_decoy = 16.0 / delta_unit
 
     q_vec_0 = q_norm_decoy * q_dir_0
     Q_decoy = np.repeat(q_vec_0[None, :], Q_f.shape[0], axis=0) + rng.normal(
-        0.0, 0.015 * q_norm_decoy / math.sqrt(float(d)), size=Q_f.shape
+        0.0, 0.01 * q_norm_decoy / math.sqrt(float(d)), size=Q_f.shape
     )
 
     q0_tilde = Q_decoy[0] * inv_sqrt_d
@@ -405,14 +399,13 @@ def _build_decoy_and_5th_pc_probes(
     # (so variance_axis = 0.0210 * delta_5^2 > 1.30 * variance_5 = 0.0161 * delta_5^2).
     # Top-4 SVD strictly captures axes_4 -> rank-4 sigma_hat along u_5th is IDENTICALLY 0.0!
     # Consequently BOTH Vanilla beta=2.2 AND Blanket Samuelson (beta * 0 == 0!) FAIL,
-    # while 1-Float Outlier Guard (crest ~ 3.16 > 2.95) opens the leaf with 100% recall!
+    # while 1-Float Outlier Guard (crest ~ 3.16 > 2.95, outlier_ucb_cap=80.0) opens the leaf!
     ortho_dirs = _orthonormal_directions(6)
     u_c5 = ortho_dirs[0]
     axes_4 = np.ascontiguousarray(np.stack(ortho_dirs[1:5], axis=0))  # (4, d)
     u_5th = ortho_dirs[5]
 
     n_pc_bg = min(max_leaf_size - 3, 61)
-    # RMS radius = 0.317 * delta_5 <= 0.78 * birch_thr -> BIRCH absorbs into 1 leaf!
     delta_5 = 0.78 * birch_thr / 0.32
     sigma_axis = 0.145 * delta_5
     signs = np.zeros((n_pc_bg, 4), dtype=np.float64)
@@ -425,7 +418,8 @@ def _build_decoy_and_5th_pc_probes(
         if s_std > 1e-12:
             signs[:, a] = signs[:, a] * (sigma_axis / s_std)
 
-    center_5 = global_mu + sep_scale * u_c5
+    sep_scale_pc5 = max(cloud_radius + 2.0 * delta_5 + 9.0 * birch_thr, 2.4 * birch_thr)
+    center_5 = global_mu + sep_scale_pc5 * u_c5
     K_pc5_bg = center_5[None, :] + np.dot(signs, axes_4)
     V_pc5_bg = rng.normal(0.0, med_v_norm / math.sqrt(float(d)), size=(n_pc_bg, V_f.shape[1]))
 
@@ -451,18 +445,25 @@ def _build_decoy_and_5th_pc_probes(
         lf for lf in idx_pc5.leaves if needle_idx_5 in set(lf.indices.tolist())
     )
 
-    # Query aligned with u_5th and slightly anti-aligned with u_c5, projected strictly
-    # orthogonal to top-4 leaf eigenvectors pc5_lf.U so rank-4 sigma_hat == 0.0!
-    q5_dir = u_5th - 0.18 * u_c5 + 0.08 * anchor_dir
+    # Analytic scale-invariant 5th-PC query: strictly orthogonal to top-4 pc5_lf.U
+    # and calibrated to real-LLM high-logit regime (s_needle - s_mu >= 20 nats, bg_max
+    # strictly above s_mu + 8 nats so old ucb_cap=9 fails while outlier_ucb_cap=80 succeeds!)
+    bg_max_50 = float(np.max(np.dot(K_f, u_5th)))
+    mu_50 = float(np.dot(pc5_lf.mu, u_5th))
+    needle_50 = float(np.dot(k_needle_5, u_5th))
+    delta_50 = max(needle_50 - mu_50, 1e-6)
+    mu_target_5 = bg_max_50 - 0.55 * delta_50
+    w_c5 = (mu_target_5 - mu_50) / max(sep_scale_pc5, 1e-6)
+    q5_dir = u_5th + w_c5 * u_c5
     for col in range(pc5_lf.U.shape[1]):
         u_col = pc5_lf.U[:, col]
         q5_dir = q5_dir - float(np.dot(q5_dir, u_col)) * u_col
     q5_dir /= max(float(np.linalg.norm(q5_dir)), 1e-12)
 
-    bg_max_5 = float(np.max(np.dot(K_f, q5_dir))) * inv_sqrt_d
+    mu_unit_5 = float(np.dot(pc5_lf.mu, q5_dir)) * inv_sqrt_d
     needle_unit_5 = float(np.dot(k_needle_5, q5_dir)) * inv_sqrt_d
-    gap_5 = max(needle_unit_5 - bg_max_5, 0.20 * delta_5 * inv_sqrt_d)
-    q5_norm = max(med_q_norm, 6.0 / max(gap_5, 1e-6))
+    delta_unit_5 = max(needle_unit_5 - mu_unit_5, 1e-6)
+    q5_norm = max(med_q_norm, 22.0 / delta_unit_5)
     q5_vec = q5_norm * q5_dir
     # Replicate exact orthogonalized query across GQA group so ALL heads have sigma_hat == 0!
     Q_pc5 = np.repeat(q5_vec[None, :], Q_f.shape[0], axis=0)

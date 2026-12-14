@@ -1,0 +1,6 @@
+treecode-attention: treecode_outlier_guard.patch APPLIED OK
+ src/birch_treecode.py    | 75 ++++++++++++++++++++++++++++++++++++++++++++----
+ src/gpu_birch_builder.py | 39 ++++++++++++++++++++++---
+ src/triton_treecode.py   | 70 ++++++++++++++++++++++++++++++++++++++------
+ 3 files changed, 166 insertions(+), 18 deletions(-)
+looking-without-seeing: looking_without_seeing_question_first.patch APPLIED OK

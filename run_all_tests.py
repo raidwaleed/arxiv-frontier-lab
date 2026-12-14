@@ -89,9 +89,10 @@ SUITES: List[Tuple[str, str, str, str, Tuple[str, ...]]] = [
         "papers",
         "workshop",
         "LaTeX Workshop Papers",
-        "2 LaTeX drafts + SVG/TikZ",
+        "3 LaTeX drafts + SVG/TikZ",
         (
             "generate_figures.py",
+            "03_question_first_vlm/main.tex",
             "04_treecode_decoy_guard/main.tex",
             "06_bol_adapt_div/main.tex",
         ),

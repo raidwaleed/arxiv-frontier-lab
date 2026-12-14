@@ -52,6 +52,7 @@ from hf_adapter import (  # noqa: E402
     MockDynamicCache,
     VisualKVGenerateHook,
     VisualTokenSpanLocator,
+    _tensor_nbytes,
 )
 from vlm_simulator import CausalVLM, VLMConfig, generate_qa_dataset  # noqa: E402
 
@@ -367,6 +368,38 @@ def _measure_v2q_from_attentions(
     return round(float(sum(vals) / max(len(vals), 1)), 6)
 
 
+def _measure_kv_cache_bytes(past_key_values: Any) -> int:
+    """Measure exact KV cache bytes across HF DynamicCache (v4.4x / v4.5x), MockDynamicCache, or legacy tuples."""
+    if past_key_values is None:
+        return 0
+    try:
+        _, ks, vs = HFDynamicCacheAdapter._extract_layers(past_key_values)
+        total = 0
+        for k, v in zip(ks, vs):
+            if k is not None:
+                total += _tensor_nbytes(k)
+            if v is not None:
+                total += _tensor_nbytes(v)
+        return int(total)
+    except Exception:
+        return int(getattr(past_key_values, "nbytes", 0))
+
+
+def _vision_extra_kwargs(inputs: Dict[str, Any], target_seq_len: int) -> Dict[str, Any]:
+    """Preserve vision kwargs (pixel_values, image_grid_thw) and pad seq-aligned masks for extended prefixes."""
+    import torch
+
+    kw: Dict[str, Any] = {}
+    for k, v in inputs.items():
+        if k in ("input_ids", "attention_mask"):
+            continue
+        if k in ("token_type_ids", "mm_token_type_ids") and hasattr(v, "shape"):
+            if v.shape[-1] < target_seq_len:
+                v = torch.nn.functional.pad(v, (0, target_seq_len - v.shape[-1]))
+        kw[k] = v
+    return kw
+
+
 def _greedy_decode_with_policy(
     model: Any,
     processor: Any,
@@ -384,20 +417,23 @@ def _greedy_decode_with_policy(
       - 'static_evict': post-prefill image-KV eviction on all decode steps
       - 'guard_evict': QuestionFirstGuard skips eviction on [Q, I, G]
       - 'adaptive': onset-locked entropy re-hydration on spike
-    Also verifies physical DynamicCache byte eviction via Lab 03's HFDynamicCacheAdapter.
+    Measures exact DynamicCache KV bytes via `_measure_kv_cache_bytes`.
     """
     import torch
 
     tok = processor.tokenizer
     device = inputs["input_ids"].device
     seq_len = int(inputs["input_ids"].shape[1])
-    eos_id = getattr(tok, "eos_token_id", None)
-    if isinstance(eos_id, (list, tuple)):
-        eos_set = set(int(x) for x in eos_id)
-    elif eos_id is not None:
-        eos_set = {int(eos_id)}
-    else:
-        eos_set = set()
+
+    eos_set = set()
+    for raw_eos in (
+        getattr(tok, "eos_token_id", None),
+        getattr(getattr(model, "generation_config", None), "eos_token_id", None),
+    ):
+        if isinstance(raw_eos, (list, tuple)):
+            eos_set.update(int(x) for x in raw_eos if x is not None)
+        elif raw_eos is not None:
+            eos_set.add(int(raw_eos))
 
     # Locate visual token layout & check QuestionFirstGuard
     locator = VisualTokenSpanLocator("qwen2.5-vl")
@@ -422,9 +458,8 @@ def _greedy_decode_with_policy(
         else None
     )
 
-    # Measure exact KV bytes before eviction
-    adapter = HFDynamicCacheAdapter("qwen2.5-vl")
-    kv_bytes_before = adapter.measure_kv_bytes(past_kv) if past_kv is not None else 0
+    # Measure exact KV bytes before eviction (compatible with HF DynamicCache v4.4x/v4.5x + MockDynamicCache)
+    kv_bytes_before = _measure_kv_cache_bytes(past_kv)
 
     # Decide initial post-prefill eviction state
     evict_active = False
@@ -443,11 +478,6 @@ def _greedy_decode_with_policy(
     elif policy == "adaptive":
         evict_active = True
 
-    if evict_active and kv_bytes_before > 0:
-        # Exact physical byte savings when visual KV slices are offloaded/evicted
-        img_frac = float(vis_pos.numel()) / float(max(seq_len, 1))
-        kv_bytes_after = int(round(kv_bytes_before * (1.0 - img_frac)))
-
     # Build decode attention mask over ALL visual span tokens (<|vision_start|>, <|image_pad|>, <|vision_end|>)
     # so no visual delimiter token leaks image state after post-prefill eviction!
     vis_all = (
@@ -455,6 +485,10 @@ def _greedy_decode_with_policy(
         if span.image_indices
         else vis_pos
     )
+    if evict_active and kv_bytes_before > 0:
+        img_frac = float(vis_all.numel()) / float(max(seq_len, 1))
+        kv_bytes_after = int(round(kv_bytes_before * (1.0 - img_frac)))
+
     base_mask = inputs["attention_mask"].clone()  # [1, S]
     evicted_mask = base_mask.clone()
     if vis_all.numel() > 0:
@@ -465,20 +499,25 @@ def _greedy_decode_with_policy(
     gen_ids: List[int] = [next_tok]
     step_ents: List[float] = [h_prefill]
     decode_ents: List[float] = []
+    # Floor baseline slightly so low-entropy boilerplate token 0 ("The") does not false-trigger adaptive
+    h_baseline = max(h_prefill, 0.35)
 
     # Step-by-step greedy decode
     for step in range(1, max_new_tokens):
         if next_tok in eos_set:
             break
+        cur_pos = seq_len + step - 1
         cur_mask = torch.cat(
             [cur_mask, torch.ones((1, 1), dtype=cur_mask.dtype, device=device)], dim=1
         )
         step_input = torch.tensor([[next_tok]], dtype=torch.long, device=device)
+        cache_pos = torch.tensor([cur_pos], dtype=torch.long, device=device)
         with torch.no_grad():
             step_out = model(
                 input_ids=step_input,
                 attention_mask=cur_mask,
                 past_key_values=past_kv,
+                cache_position=cache_pos,
                 use_cache=True,
             )
         past_kv = step_out.past_key_values
@@ -490,17 +529,15 @@ def _greedy_decode_with_policy(
             policy == "adaptive"
             and evict_active
             and not rehydrated
-            and step <= 12
+            and step <= 24
         ):
-            delta_h = h_t - h_prefill
-            rel_h = delta_h / max(h_prefill, 0.25)
+            delta_h = h_t - h_baseline
+            rel_h = delta_h / max(h_baseline, 0.35)
             if delta_h > delta_h_threshold and rel_h > rel_delta_threshold:
                 # Re-hydrate image KV slices and re-evaluate this step sighted!
                 rehydrated = True
                 evict_active = False
                 kv_bytes_after = kv_bytes_before
-                if vis_all.numel() > 0:
-                    cur_mask[:, vis_all] = 1
                 full_prefix = torch.cat(
                     [
                         inputs["input_ids"],
@@ -509,11 +546,7 @@ def _greedy_decode_with_policy(
                     dim=1,
                 )
                 full_mask = torch.ones_like(full_prefix)
-                extra_v = {
-                    k: v
-                    for k, v in inputs.items()
-                    if k not in ("input_ids", "attention_mask")
-                }
+                extra_v = _vision_extra_kwargs(inputs, int(full_prefix.shape[1]))
                 with torch.no_grad():
                     re_out = model(
                         input_ids=full_prefix,
@@ -541,14 +574,17 @@ def _greedy_decode_with_policy(
         ].to(device)
         f_logits = None
         for ft in force_ids[0].tolist():
+            cur_pos = int(cur_mask.shape[1])
             cur_mask = torch.cat(
                 [cur_mask, torch.ones((1, 1), dtype=cur_mask.dtype, device=device)], dim=1
             )
+            cache_pos = torch.tensor([cur_pos], dtype=torch.long, device=device)
             with torch.no_grad():
                 f_out = model(
                     input_ids=torch.tensor([[int(ft)]], dtype=torch.long, device=device),
                     attention_mask=cur_mask,
                     past_key_values=past_kv,
+                    cache_position=cache_pos,
                     use_cache=True,
                 )
             past_kv = f_out.past_key_values

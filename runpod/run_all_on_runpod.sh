@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export PIP_BREAK_SYSTEM_PACKAGES=1
 
 # Turnkey RunPod Real-GPU Validation Runner for ArXiv Frontier Lab.
 #

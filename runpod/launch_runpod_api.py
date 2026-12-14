@@ -64,7 +64,15 @@ UPLOAD_DIRS: Tuple[str, ...] = (
     "04_treecode_attention",
     "06_bol_optimizer",
 )
-EXCLUDE_DIR_NAMES = {"__pycache__", ".git", ".pytest_cache", "dist", "build"}
+EXCLUDE_DIR_NAMES = {
+    "__pycache__",
+    ".git",
+    ".pytest_cache",
+    "dist",
+    "build",
+    "runpod_results",
+    "upstream_clones",
+}
 EXCLUDE_SUFFIXES = (".pyc", ".pyo", ".egg-info")
 
 

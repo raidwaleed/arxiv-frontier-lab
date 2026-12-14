@@ -307,6 +307,7 @@ def benchmark_dataset(
         "BOL-Adapt",
         "BOL-Div",
         "BOL-AdaptDiv",
+        "BOL-AdaptDiv (c_max=2.0)",
         "GP-BO (Kriging Believer)",
         "Random Search",
     )
@@ -357,6 +358,15 @@ def benchmark_dataset(
                 c_fallback=0.5,
                 c_max=c_max,
                 seed=seed + 201,
+            ),
+            BOLAdaptDiv(
+                feature_map=_make_fmap(seed + 101),
+                noise_std=obs_noise_std,
+                prior_var=1.0,
+                c_fallback=0.5,
+                c_max=2.0,
+                seed=seed + 201,
+                name="BOL-AdaptDiv (c_max=2.0)",
             ),
             KrigingBelieverGPBO(
                 lengthscale=lengthscale,
@@ -413,12 +423,24 @@ def benchmark_dataset(
     ad_t = max(summary_methods["BOL-AdaptDiv"]["mean_wall_time_s"], 1e-6)
     van_reg = summary_methods["Vanilla BOL"]["final_regret_mean"]
     ad_reg = summary_methods["BOL-AdaptDiv"]["final_regret_mean"]
+    ad2_reg = summary_methods["BOL-AdaptDiv (c_max=2.0)"]["final_regret_mean"]
     win_vs_van = float(
         np.mean(
             [
                 r_ad["final_regret"] <= r_v["final_regret"]
                 for r_ad, r_v in zip(
                     per_method_runs["BOL-AdaptDiv"], per_method_runs["Vanilla BOL"]
+                )
+            ]
+        )
+    )
+    win_c2_vs_van = float(
+        np.mean(
+            [
+                r_ad2["final_regret"] <= r_v["final_regret"]
+                for r_ad2, r_v in zip(
+                    per_method_runs["BOL-AdaptDiv (c_max=2.0)"],
+                    per_method_runs["Vanilla BOL"],
                 )
             ]
         )
@@ -447,7 +469,9 @@ def benchmark_dataset(
         "comparisons": {
             "bol_adaptdiv_speedup_vs_gpbo": round(gp_t / ad_t, 2),
             "bol_adaptdiv_vs_vanilla_regret_delta": round(ad_reg - van_reg, 4),
+            "bol_adaptdiv_cmax2_vs_vanilla_regret_delta": round(ad2_reg - van_reg, 4),
             "bol_adaptdiv_win_or_tie_rate_vs_vanilla": round(win_vs_van, 3),
+            "bol_adaptdiv_cmax2_win_or_tie_rate_vs_vanilla": round(win_c2_vs_van, 3),
             "bol_adaptdiv_win_rate_vs_random": round(win_vs_rand, 3),
         },
     }
@@ -504,6 +528,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             f"[bol-real] {name}: Vanilla={m['Vanilla BOL']['final_regret_mean']:.4f} | "
             f"AdaptDiv={m['BOL-AdaptDiv']['final_regret_mean']:.4f} "
             f"(c_t={m['BOL-AdaptDiv'].get('mean_c_t', 0):.2f}) | "
+            f"AdaptDiv(c<=2)={m['BOL-AdaptDiv (c_max=2.0)']['final_regret_mean']:.4f} "
+            f"(c_t={m['BOL-AdaptDiv (c_max=2.0)'].get('mean_c_t', 0):.2f}) | "
             f"GP-BO={m['GP-BO (Kriging Believer)']['final_regret_mean']:.4f} "
             f"({res['comparisons']['bol_adaptdiv_speedup_vs_gpbo']:.1f}x faster) | "
             f"Rand={m['Random Search']['final_regret_mean']:.4f}",

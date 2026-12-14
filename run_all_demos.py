@@ -120,6 +120,7 @@ DELIVERABLES: Dict[str, Any] = {
         "05_pqp2p_vpn/UPSTREAM_AUDIT_PACKET.md",
     ],
     "workshop_papers": [
+        "papers/03_question_first_vlm/main.tex",
         "papers/04_treecode_decoy_guard/main.tex",
         "papers/06_bol_adapt_div/main.tex",
         "papers/generate_figures.py",

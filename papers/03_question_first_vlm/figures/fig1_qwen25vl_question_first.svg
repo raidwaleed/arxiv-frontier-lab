@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480">
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<style>text { font-family: Arial, Helvetica, sans-serif; }</style>
+<rect x="88" y="62" width="482" height="328" fill="#FAFBFD" stroke="#2D343C" stroke-width="1.2"/>
+<text x="329.0" y="46" text-anchor="middle" font-size="14.5" font-weight="bold" fill="#1B365D">(a) Qwen2.5-VL-3B QA Accuracy (n=30, RTX 4090)</text>
+<rect x="680" y="62" width="480" height="328" fill="#FAFBFD" stroke="#2D343C" stroke-width="1.2"/>
+<text x="920.0" y="46" text-anchor="middle" font-size="14.5" font-weight="bold" fill="#1B365D">(b) Decode Entropy Shift Delta-H (%) vs. Full KV</text>
+<line x1="88" y1="390.0" x2="570" y2="390.0" stroke="#E4E8ED" stroke-width="1.0" stroke-dasharray="5,3"/>
+<text x="80" y="394.0" text-anchor="end" font-size="11" fill="#2D343C">0%</text>
+<line x1="88" y1="319.3" x2="570" y2="319.3" stroke="#5C6670" stroke-width="1.5" stroke-dasharray="5,3"/>
+<text x="80" y="323.3" text-anchor="end" font-size="11" fill="#2D343C">25%</text>
+<line x1="88" y1="248.6" x2="570" y2="248.6" stroke="#E4E8ED" stroke-width="1.0" stroke-dasharray="5,3"/>
+<text x="80" y="252.6" text-anchor="end" font-size="11" fill="#2D343C">50%</text>
+<line x1="88" y1="177.9" x2="570" y2="177.9" stroke="#E4E8ED" stroke-width="1.0" stroke-dasharray="5,3"/>
+<text x="80" y="181.9" text-anchor="end" font-size="11" fill="#2D343C">75%</text>
+<line x1="88" y1="107.2" x2="570" y2="107.2" stroke="#E4E8ED" stroke-width="1.0" stroke-dasharray="5,3"/>
+<text x="80" y="111.2" text-anchor="end" font-size="11" fill="#2D343C">100%</text>
+<text x="26" y="226.0" text-anchor="middle" font-size="12" font-weight="bold" fill="#2D343C" transform="rotate(-90 26 226.0)">4-Option QA Accuracy (%)</text>
+<rect x="115.5" y="116.7" width="38" height="273.3" fill="#0072B2" stroke="#2D343C" stroke-width="0.9"/>
+<text x="134.5" y="111.7" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#2D343C">96.7%</text>
+<rect x="157.5" y="201.5" width="38" height="188.5" fill="#D55E00" stroke="#2D343C" stroke-width="0.9"/>
+<text x="176.5" y="196.5" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#2D343C">66.7%</text>
+<text x="155.5" y="407" text-anchor="middle" font-size="11" fill="#2D343C">Full KV</text>
+<rect x="231.2" y="135.5" width="38" height="254.5" fill="#0072B2" stroke="#2D343C" stroke-width="0.9"/>
+<text x="250.2" y="130.5" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#2D343C">90.0%</text>
+<rect x="273.2" y="305.2" width="38" height="84.8" fill="#D55E00" stroke="#2D343C" stroke-width="0.9"/>
+<text x="292.2" y="300.2" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#2D343C">30.0%</text>
+<text x="271.2" y="407" text-anchor="middle" font-size="11" fill="#2D343C">Static</text>
+<text x="271.2" y="420" text-anchor="middle" font-size="11" fill="#2D343C">Evict</text>
+<rect x="346.8" y="135.5" width="38" height="254.5" fill="#0072B2" stroke="#2D343C" stroke-width="0.9"/>
+<text x="365.8" y="130.5" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#2D343C">90.0%</text>
+<rect x="388.8" y="201.5" width="38" height="188.5" fill="#D55E00" stroke="#2D343C" stroke-width="0.9"/>
+<text x="407.8" y="196.5" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#2D343C">66.7%</text>
+<text x="386.8" y="407" text-anchor="middle" font-size="11" fill="#2D343C">QF Guard</text>
+<text x="386.8" y="420" text-anchor="middle" font-size="11" fill="#2D343C">(Ours)</text>
+<rect x="462.5" y="135.5" width="38" height="254.5" fill="#0072B2" stroke="#2D343C" stroke-width="0.9"/>
+<text x="481.5" y="130.5" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#2D343C">90.0%</text>
+<rect x="504.5" y="220.3" width="38" height="169.7" fill="#D55E00" stroke="#2D343C" stroke-width="0.9"/>
+<text x="523.5" y="215.3" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#2D343C">60.0%</text>
+<text x="502.5" y="407" text-anchor="middle" font-size="11" fill="#2D343C">Adaptive</text>
+<text x="502.5" y="420" text-anchor="middle" font-size="11" fill="#2D343C">(Entropy)</text>
+<rect x="374" y="70" width="186" height="44" fill="#FFFFFF" fill-opacity="0.94" stroke="#CCCCCC"/>
+<rect x="382" y="79" width="12" height="10" fill="#0072B2"/>
+<text x="400" y="88" font-size="10.5" fill="#2D343C">Image-First [I, Q, G]</text>
+<rect x="382" y="97" width="12" height="10" fill="#D55E00"/>
+<text x="400" y="106" font-size="10.5" fill="#2D343C">Question-First [Q, I, G]</text>
+<line x1="680" y1="371.3" x2="1160" y2="371.3" stroke="#E4E8ED" stroke-width="1.0" stroke-dasharray="4,3"/>
+<text x="672" y="375.3" text-anchor="end" font-size="11" fill="#2D343C">-20%</text>
+<line x1="680" y1="324.4" x2="1160" y2="324.4" stroke="#E4E8ED" stroke-width="1.0" stroke-dasharray="4,3"/>
+<text x="672" y="328.4" text-anchor="end" font-size="11" fill="#2D343C">-10%</text>
+<line x1="680" y1="277.5" x2="1160" y2="277.5" stroke="#2D343C" stroke-width="1.5"/>
+<text x="672" y="281.5" text-anchor="end" font-size="11" fill="#2D343C">+0%</text>
+<line x1="680" y1="230.7" x2="1160" y2="230.7" stroke="#E4E8ED" stroke-width="1.0" stroke-dasharray="4,3"/>
+<text x="672" y="234.7" text-anchor="end" font-size="11" fill="#2D343C">+10%</text>
+<line x1="680" y1="183.8" x2="1160" y2="183.8" stroke="#E4E8ED" stroke-width="1.0" stroke-dasharray="4,3"/>
+<text x="672" y="187.8" text-anchor="end" font-size="11" fill="#2D343C">+20%</text>
+<line x1="680" y1="137.0" x2="1160" y2="137.0" stroke="#E4E8ED" stroke-width="1.0" stroke-dasharray="4,3"/>
+<text x="672" y="141.0" text-anchor="end" font-size="11" fill="#2D343C">+30%</text>
+<line x1="680" y1="90.1" x2="1160" y2="90.1" stroke="#E4E8ED" stroke-width="1.0" stroke-dasharray="4,3"/>
+<text x="672" y="94.1" text-anchor="end" font-size="11" fill="#2D343C">+40%</text>
+<text x="615" y="226.0" text-anchor="middle" font-size="12" font-weight="bold" fill="#2D343C" transform="rotate(-90 615 226.0)">Decode Entropy Shift Delta-H (%)</text>
+<rect x="727.0" y="277.5" width="46" height="70.0" fill="#008080" stroke="#2D343C" stroke-width="0.9"/>
+<text x="750.0" y="360.5" text-anchor="middle" font-size="10" font-weight="bold" fill="#2D343C">-14.9%</text>
+<rect x="779.0" y="124.8" width="46" height="152.8" fill="#C02A2A" stroke="#2D343C" stroke-width="0.9"/>
+<text x="802.0" y="119.8" text-anchor="middle" font-size="10" font-weight="bold" fill="#2D343C">+32.6%</text>
+<text x="776.0" y="407" text-anchor="middle" font-size="11" fill="#2D343C">Static</text>
+<text x="776.0" y="420" text-anchor="middle" font-size="11" fill="#2D343C">Evict</text>
+<rect x="871.0" y="277.5" width="46" height="70.0" fill="#008080" stroke="#2D343C" stroke-width="0.9"/>
+<text x="894.0" y="360.5" text-anchor="middle" font-size="10" font-weight="bold" fill="#2D343C">-14.9%</text>
+<rect x="923.0" y="276.0" width="46" height="3.0" fill="#C02A2A" stroke="#2D343C" stroke-width="0.9"/>
+<text x="946.0" y="271.0" text-anchor="middle" font-size="10" font-weight="bold" fill="#2D343C">+0.0%</text>
+<text x="920.0" y="407" text-anchor="middle" font-size="11" fill="#2D343C">QF Guard</text>
+<text x="920.0" y="420" text-anchor="middle" font-size="11" fill="#2D343C">(Ours)</text>
+<rect x="1015.0" y="277.5" width="46" height="4.3" fill="#008080" stroke="#2D343C" stroke-width="0.9"/>
+<text x="1038.0" y="294.8" text-anchor="middle" font-size="10" font-weight="bold" fill="#2D343C">-0.9%</text>
+<rect x="1067.0" y="250.1" width="46" height="27.5" fill="#C02A2A" stroke="#2D343C" stroke-width="0.9"/>
+<text x="1090.0" y="245.1" text-anchor="middle" font-size="10" font-weight="bold" fill="#2D343C">+5.9%</text>
+<text x="1064.0" y="407" text-anchor="middle" font-size="11" fill="#2D343C">Adaptive</text>
+<text x="1064.0" y="420" text-anchor="middle" font-size="11" fill="#2D343C">(Entropy)</text>
+<rect x="934" y="72" width="216" height="62" fill="#FFFFFF" fill-opacity="0.95" stroke="#CCCCCC"/>
+<rect x="942" y="81" width="12" height="10" fill="#008080"/>
+<text x="960" y="90" font-size="10" fill="#2D343C">Image-First (V-&gt;Q=0.0860)</text>
+<rect x="942" y="99" width="12" height="10" fill="#C02A2A"/>
+<text x="960" y="108" font-size="10" fill="#2D343C">Question-First (V-&gt;Q=0.0000)</text>
+<text x="942" y="126" font-size="9.5" font-weight="bold" fill="#1B365D">IF KV Saved: 75.21% | Guard Det: 100%</text>
+</svg>

@@ -543,6 +543,83 @@ class TestAdaptiveOutlierGuard(unittest.TestCase):
         m_og = compute_attention_metrics(ex_out, ex_w, res_og, index.leaves)
         self.assertLess(m_og["rel_l2_error"], 0.02)
 
+    def test_outlier_guard_high_norm_real_llm_5th_pc_scale(self) -> None:
+        """Real Qwen2.5-7B-Instruct logit regime (s_needle - s_mu ~ 60 > 9.0, rank-4 sigma=0)."""
+        rng = np.random.default_rng(2026)
+        d = 128
+        basis_all, _ = np.linalg.qr(rng.normal(size=(d, d)))
+
+        # 16 normal real-LLM-scale haystack leaves (norm ~ 20, low crest < 2.45)
+        K_parts, V_parts = [], []
+        for c in range(16):
+            center = 20.0 * basis_all[:, c]
+            K_parts.append(center[None, :] + rng.normal(0.0, 0.35, size=(50, d)))
+            V_parts.append(rng.normal(0.0, 0.5, size=(50, d)))
+
+        # Decoy leaf with 4 strong axes + 1 hidden 5th-PC needle (r_max ~ 32, crest ~ 3.1 > 2.45)
+        decoy_center = 90.0 * basis_all[:, 25]
+        delta_5 = 32.0
+        sigma_axis = 0.145 * delta_5
+        signs = np.zeros((63, 4), dtype=np.float64)
+        for j in range(63):
+            for a in range(4):
+                signs[j, a] = 1.0 if ((j >> a) & 1) == 0 else -1.0
+        signs -= signs.mean(axis=0, keepdims=True)
+        for a in range(4):
+            signs[:, a] *= sigma_axis / float(np.std(signs[:, a]))
+        K_dec = decoy_center[None, :] + np.dot(signs, basis_all[:, 26:30].T)
+        u_hidden = basis_all[:, 30]
+        k_needle = decoy_center + delta_5 * u_hidden
+        v_needle = 15.0 * basis_all[:, 40]
+        K_dec_full = np.vstack([K_dec, k_needle[None, :]])
+        V_dec_full = np.vstack([rng.normal(0.0, 0.2, size=(63, d)), v_needle[None, :]])
+
+        K = np.vstack(K_parts + [K_dec_full])
+        V = np.vstack(V_parts + [V_dec_full])
+        needle_idx = K.shape[0] - 1
+
+        cfg = BirchTCConfig(max_leaf_size=64, threshold=12.0, rank=4, beta=2.2, tau_0=0.05)
+        index = BirchTCIndex(cfg).build(K, V)
+        needle_lid = next(lf.leaf_id for lf in index.leaves if needle_idx in lf.indices)
+        needle_lf = index.leaves[needle_lid]
+        self.assertEqual(needle_lf.n, 64)
+        self.assertGreater(needle_lf.crest_factor, 2.95)
+        # Normal haystack leaves must NOT trigger the guard
+        normal_triggers = sum(
+            1 for lf in index.leaves if lf.leaf_id != needle_lid and lf.r_max_eff > 0.0
+        )
+        self.assertEqual(normal_triggers, 0)
+
+        # Query matching real Qwen2.5-7B logits: s_mu ~ -11, bg_max ~ +15, s_needle ~ +55 (delta ~ 66 > 9.0!)
+        q = (
+            (2.1 * math.sqrt(d)) * u_hidden
+            - (0.12 * math.sqrt(d)) * basis_all[:, 25]
+            + (0.75 * math.sqrt(d)) * basis_all[:, 0]
+        )
+        q_tilde, _ = index._prepare_query(q)
+        s_mu = float(np.dot(needle_lf.mu, q_tilde[0]))
+        s_needle = float(np.dot(k_needle, q_tilde[0]))
+        self.assertGreater(s_needle - s_mu, 55.0)
+        ex_out, _, ex_w = exact_sdpa(q, K, V)
+        self.assertGreater(float(ex_w[needle_idx]), 0.99)
+
+        # Confirm rank-4 sigma_hat is strictly 0
+        _, _, sigma_sq, _ = index.quadrupole_m2p(q_tilde)
+        self.assertLess(float(sigma_sq[0, needle_lid]), 1e-10)
+
+        # With the old shared ucb_cap=9.0 on outlier boost, real-LLM scale gets choked!
+        index.config.outlier_ucb_cap = 9.0
+        r_old_cap = index.route_evt_mac(q_tilde, use_outlier_guard=True)
+        self.assertFalse(bool(r_old_cap.p2p_mask[needle_lid]))
+
+        # With separate crest-triggered outlier_ucb_cap=80.0 (default), 100% rescue!
+        index.config.outlier_ucb_cap = 80.0
+        r_new_cap = index.route_evt_mac(q_tilde, use_outlier_guard=True)
+        self.assertTrue(bool(r_new_cap.p2p_mask[needle_lid]))
+        res_og = index.attend(q, mode="birch_tc_outlier_guard")
+        m_og = compute_attention_metrics(ex_out, ex_w, res_og, index.leaves)
+        self.assertLess(m_og["rel_l2_error"], 0.02)
+
     def test_quantized_birch_tc_with_outlier_guard_and_summary_accounting(self) -> None:
         rng = np.random.default_rng(909)
         d = 64

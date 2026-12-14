@@ -1,0 +1,860 @@
+{
+  "mode": "real_gpu",
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "gpu_name": "NVIDIA GeForce RTX 4090",
+  "dtype": "torch.bfloat16",
+  "seq_len": 8192,
+  "num_layers_total": 28,
+  "num_kv_heads": 4,
+  "gqa_group": 7,
+  "head_dim": 128,
+  "evaluated_layers": [
+    7,
+    14,
+    21
+  ],
+  "elapsed_s": 55.99,
+  "headline_summary": {
+    "diffuse_prose_vanilla_l2": 0.254322,
+    "diffuse_prose_guard_l2": 0.254322,
+    "diffuse_prose_guard_p2p_overhead_pct": 0.0,
+    "diffuse_prose_4bit_vram_compression_vs_fp16": 1.999,
+    "decoy_vanilla_recall": 0.0,
+    "decoy_guard_recall": 1.0,
+    "pc5_samuelson_recall": 0.0,
+    "pc5_guard_recall": 1.0
+  },
+  "per_layer": {
+    "layer_7": {
+      "num_leaves": 255,
+      "cpu_index_build_s": 1.401,
+      "real_diffuse_prose": {
+        "vanilla_birch_tc": {
+          "rel_l2": 0.032129,
+          "cosine_sim": 0.999573,
+          "p2p_token_pct": 2.148,
+          "p2p_leaf_pct": 1.569,
+          "p2_leaf_pct": 1.176,
+          "p0_leaf_pct": 97.255
+        },
+        "samuelson_beta": {
+          "rel_l2": 0.023452,
+          "cosine_sim": 0.999754,
+          "p2p_token_pct": 3.479,
+          "p2p_leaf_pct": 2.353,
+          "p2_leaf_pct": 9.804,
+          "p0_leaf_pct": 87.843,
+          "beta_value": 7.937
+        },
+        "outlier_guard_1float": {
+          "rel_l2": 0.032129,
+          "cosine_sim": 0.999573,
+          "p2p_token_pct": 2.148,
+          "p2p_leaf_pct": 1.569,
+          "p2_leaf_pct": 1.176,
+          "p0_leaf_pct": 97.255,
+          "guard_triggered_leaves": 0,
+          "total_leaves": 255,
+          "p2p_overhead_vs_vanilla_pct": 0.0
+        },
+        "outlier_guard_4bit_p2p": {
+          "rel_l2": 0.128803,
+          "cosine_sim": 0.991685,
+          "p2p_token_pct": 2.148,
+          "p2p_leaf_pct": 1.569,
+          "p2_leaf_pct": 1.176,
+          "p0_leaf_pct": 97.255,
+          "vram_compression_vs_fp16": 2.133,
+          "offload_vram_compression_vs_fp16": 4.19,
+          "vanilla_birch_overhead_vs_fp16": 1.156,
+          "proj_128k_fp16_mb": 64.0,
+          "proj_128k_quant_all_resident_mb": 30.0,
+          "proj_128k_quant_offload_mb": 15.27
+        },
+        "leaf_crest_diagnostics": {
+          "num_leaves": 255,
+          "avg_leaf_size": 32.13,
+          "crest_p50": 1.232,
+          "crest_p95": 1.387,
+          "crest_p99": 1.498,
+          "crest_max": 1.535,
+          "leaves_above_kappa0": 0
+        }
+      },
+      "real_natural_needle": {
+        "vanilla_birch_tc": {
+          "rel_l2": 0.032129,
+          "cosine_sim": 0.999573,
+          "p2p_token_pct": 2.148,
+          "p2p_leaf_pct": 1.569,
+          "p2_leaf_pct": 1.176,
+          "p0_leaf_pct": 97.255,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 171,
+          "needle_exact_mass": 0.0006
+        },
+        "samuelson_beta": {
+          "rel_l2": 0.023452,
+          "cosine_sim": 0.999754,
+          "p2p_token_pct": 3.479,
+          "p2p_leaf_pct": 2.353,
+          "p2_leaf_pct": 9.804,
+          "p0_leaf_pct": 87.843,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 171,
+          "needle_exact_mass": 0.0006,
+          "beta_value": 7.937
+        },
+        "outlier_guard_1float": {
+          "rel_l2": 0.032129,
+          "cosine_sim": 0.999573,
+          "p2p_token_pct": 2.148,
+          "p2p_leaf_pct": 1.569,
+          "p2_leaf_pct": 1.176,
+          "p0_leaf_pct": 97.255,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 171,
+          "needle_exact_mass": 0.0006,
+          "guard_triggered_leaves": 0,
+          "total_leaves": 255,
+          "p2p_overhead_vs_vanilla_pct": 0.0
+        },
+        "outlier_guard_4bit_p2p": {
+          "rel_l2": 0.128803,
+          "cosine_sim": 0.991685,
+          "p2p_token_pct": 2.148,
+          "p2p_leaf_pct": 1.569,
+          "p2_leaf_pct": 1.176,
+          "p0_leaf_pct": 97.255,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 171,
+          "needle_exact_mass": 0.0006,
+          "vram_compression_vs_fp16": 2.133,
+          "offload_vram_compression_vs_fp16": 4.19,
+          "vanilla_birch_overhead_vs_fp16": 1.156,
+          "proj_128k_fp16_mb": 64.0,
+          "proj_128k_quant_all_resident_mb": 30.0,
+          "proj_128k_quant_offload_mb": 15.27
+        },
+        "leaf_crest_diagnostics": {
+          "num_leaves": 255,
+          "avg_leaf_size": 32.13,
+          "crest_p50": 1.232,
+          "crest_p95": 1.387,
+          "crest_p99": 1.498,
+          "crest_max": 1.535,
+          "leaves_above_kappa0": 0
+        }
+      },
+      "real_kv_decoy_needle": {
+        "vanilla_birch_tc": {
+          "rel_l2": 0.856884,
+          "cosine_sim": 0.528605,
+          "p2p_token_pct": 0.0,
+          "p2p_leaf_pct": 0.0,
+          "p2_leaf_pct": 35.547,
+          "p0_leaf_pct": 64.453,
+          "needle_p2p_recall": 0.0,
+          "needle_leaf_id": 73,
+          "needle_exact_mass": 0.2792
+        },
+        "samuelson_beta": {
+          "rel_l2": 0.856785,
+          "cosine_sim": 0.528792,
+          "p2p_token_pct": 1.163,
+          "p2p_leaf_pct": 0.781,
+          "p2_leaf_pct": 28.906,
+          "p0_leaf_pct": 70.312,
+          "needle_p2p_recall": 0.0,
+          "needle_leaf_id": 73,
+          "needle_exact_mass": 0.2792,
+          "beta_value": 7.937
+        },
+        "outlier_guard_1float": {
+          "rel_l2": 0.013546,
+          "cosine_sim": 0.999942,
+          "p2p_token_pct": 0.751,
+          "p2p_leaf_pct": 0.391,
+          "p2_leaf_pct": 35.547,
+          "p0_leaf_pct": 64.062,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 73,
+          "needle_exact_mass": 0.2792,
+          "guard_triggered_leaves": 1,
+          "total_leaves": 256,
+          "p2p_overhead_vs_vanilla_pct": 0.751
+        },
+        "outlier_guard_4bit_p2p": {
+          "rel_l2": 0.030754,
+          "cosine_sim": 0.999571,
+          "p2p_token_pct": 0.751,
+          "p2p_leaf_pct": 0.391,
+          "p2_leaf_pct": 35.547,
+          "p0_leaf_pct": 64.062,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 73,
+          "needle_exact_mass": 0.2792,
+          "vram_compression_vs_fp16": 2.137,
+          "offload_vram_compression_vs_fp16": 4.21,
+          "vanilla_birch_overhead_vs_fp16": 1.156,
+          "proj_128k_fp16_mb": 64.0,
+          "proj_128k_quant_all_resident_mb": 29.95,
+          "proj_128k_quant_offload_mb": 15.2
+        },
+        "leaf_crest_diagnostics": {
+          "num_leaves": 256,
+          "avg_leaf_size": 32.24,
+          "crest_p50": 1.232,
+          "crest_p95": 1.391,
+          "crest_p99": 1.506,
+          "crest_max": 7.806,
+          "leaves_above_kappa0": 1
+        },
+        "diagnostics": {
+          "decoy_leaf_size": 62,
+          "needle_z_score": 7.81,
+          "leaf_crest_factor": 7.806,
+          "leaf_r_max_eff": 66.6497,
+          "s_mu_decoy": -7.915,
+          "s_needle": 8.086,
+          "bg_max_logit": 1.315
+        }
+      },
+      "real_kv_5th_pc_orthogonal_needle": {
+        "vanilla_birch_tc": {
+          "rel_l2": 1.017337,
+          "cosine_sim": 0.028774,
+          "p2p_token_pct": 6.748,
+          "p2p_leaf_pct": 6.25,
+          "p2_leaf_pct": 12.109,
+          "p0_leaf_pct": 81.641,
+          "needle_p2p_recall": 0.0,
+          "needle_leaf_id": 236,
+          "needle_exact_mass": 1.0
+        },
+        "samuelson_beta": {
+          "rel_l2": 1.020044,
+          "cosine_sim": 0.017368,
+          "p2p_token_pct": 4.458,
+          "p2p_leaf_pct": 4.297,
+          "p2_leaf_pct": 12.5,
+          "p0_leaf_pct": 83.203,
+          "needle_p2p_recall": 0.0,
+          "needle_leaf_id": 236,
+          "needle_exact_mass": 1.0,
+          "beta_value": 7.937
+        },
+        "outlier_guard_1float": {
+          "rel_l2": 0.0,
+          "cosine_sim": 1.0,
+          "p2p_token_pct": 7.499,
+          "p2p_leaf_pct": 6.641,
+          "p2_leaf_pct": 12.109,
+          "p0_leaf_pct": 81.25,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 236,
+          "needle_exact_mass": 1.0,
+          "guard_triggered_leaves": 1,
+          "total_leaves": 256,
+          "p2p_overhead_vs_vanilla_pct": 0.751
+        },
+        "outlier_guard_4bit_p2p": {
+          "rel_l2": 0.031532,
+          "cosine_sim": 0.999503,
+          "p2p_token_pct": 7.499,
+          "p2p_leaf_pct": 6.641,
+          "p2_leaf_pct": 12.109,
+          "p0_leaf_pct": 81.25,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 236,
+          "needle_exact_mass": 1.0,
+          "vram_compression_vs_fp16": 2.137,
+          "offload_vram_compression_vs_fp16": 4.218,
+          "vanilla_birch_overhead_vs_fp16": 1.156,
+          "proj_128k_fp16_mb": 64.0,
+          "proj_128k_quant_all_resident_mb": 29.95,
+          "proj_128k_quant_offload_mb": 15.17
+        },
+        "leaf_crest_diagnostics": {
+          "num_leaves": 256,
+          "avg_leaf_size": 32.24,
+          "crest_p50": 1.232,
+          "crest_p95": 1.391,
+          "crest_p99": 1.506,
+          "crest_max": 3.133,
+          "leaves_above_kappa0": 1
+        },
+        "diagnostics": {
+          "leaf_size": 62,
+          "rank4_sigma_hat": 0.0,
+          "leaf_crest_factor": 3.133,
+          "leaf_r_max_eff": 28.6556,
+          "s_mu_leaf": -17.448,
+          "s_needle": 30.385,
+          "bg_max_logit": 8.852
+        }
+      }
+    },
+    "layer_14": {
+      "num_leaves": 390,
+      "cpu_index_build_s": 1.495,
+      "real_diffuse_prose": {
+        "vanilla_birch_tc": {
+          "rel_l2": 0.083775,
+          "cosine_sim": 0.996557,
+          "p2p_token_pct": 2.173,
+          "p2p_leaf_pct": 2.821,
+          "p2_leaf_pct": 3.077,
+          "p0_leaf_pct": 94.103
+        },
+        "samuelson_beta": {
+          "rel_l2": 0.104118,
+          "cosine_sim": 0.99471,
+          "p2p_token_pct": 6.421,
+          "p2p_leaf_pct": 5.385,
+          "p2_leaf_pct": 6.41,
+          "p0_leaf_pct": 88.205,
+          "beta_value": 7.937
+        },
+        "outlier_guard_1float": {
+          "rel_l2": 0.083775,
+          "cosine_sim": 0.996557,
+          "p2p_token_pct": 2.173,
+          "p2p_leaf_pct": 2.821,
+          "p2_leaf_pct": 3.077,
+          "p0_leaf_pct": 94.103,
+          "guard_triggered_leaves": 0,
+          "total_leaves": 390,
+          "p2p_overhead_vs_vanilla_pct": 0.0
+        },
+        "outlier_guard_4bit_p2p": {
+          "rel_l2": 0.56194,
+          "cosine_sim": 0.868454,
+          "p2p_token_pct": 2.173,
+          "p2p_leaf_pct": 2.821,
+          "p2_leaf_pct": 3.077,
+          "p0_leaf_pct": 94.103,
+          "vram_compression_vs_fp16": 1.711,
+          "offload_vram_compression_vs_fp16": 2.98,
+          "vanilla_birch_overhead_vs_fp16": 1.239,
+          "proj_128k_fp16_mb": 64.0,
+          "proj_128k_quant_all_resident_mb": 37.41,
+          "proj_128k_quant_offload_mb": 21.48
+        },
+        "leaf_crest_diagnostics": {
+          "num_leaves": 390,
+          "avg_leaf_size": 21.01,
+          "crest_p50": 1.224,
+          "crest_p95": 1.61,
+          "crest_p99": 1.748,
+          "crest_max": 2.146,
+          "leaves_above_kappa0": 0
+        }
+      },
+      "real_natural_needle": {
+        "vanilla_birch_tc": {
+          "rel_l2": 0.083775,
+          "cosine_sim": 0.996557,
+          "p2p_token_pct": 2.173,
+          "p2p_leaf_pct": 2.821,
+          "p2_leaf_pct": 3.077,
+          "p0_leaf_pct": 94.103,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 187,
+          "needle_exact_mass": 0.0002
+        },
+        "samuelson_beta": {
+          "rel_l2": 0.104118,
+          "cosine_sim": 0.99471,
+          "p2p_token_pct": 6.421,
+          "p2p_leaf_pct": 5.385,
+          "p2_leaf_pct": 6.41,
+          "p0_leaf_pct": 88.205,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 187,
+          "needle_exact_mass": 0.0002,
+          "beta_value": 7.937
+        },
+        "outlier_guard_1float": {
+          "rel_l2": 0.083775,
+          "cosine_sim": 0.996557,
+          "p2p_token_pct": 2.173,
+          "p2p_leaf_pct": 2.821,
+          "p2_leaf_pct": 3.077,
+          "p0_leaf_pct": 94.103,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 187,
+          "needle_exact_mass": 0.0002,
+          "guard_triggered_leaves": 0,
+          "total_leaves": 390,
+          "p2p_overhead_vs_vanilla_pct": 0.0
+        },
+        "outlier_guard_4bit_p2p": {
+          "rel_l2": 0.56194,
+          "cosine_sim": 0.868454,
+          "p2p_token_pct": 2.173,
+          "p2p_leaf_pct": 2.821,
+          "p2_leaf_pct": 3.077,
+          "p0_leaf_pct": 94.103,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 187,
+          "needle_exact_mass": 0.0002,
+          "vram_compression_vs_fp16": 1.711,
+          "offload_vram_compression_vs_fp16": 2.98,
+          "vanilla_birch_overhead_vs_fp16": 1.239,
+          "proj_128k_fp16_mb": 64.0,
+          "proj_128k_quant_all_resident_mb": 37.41,
+          "proj_128k_quant_offload_mb": 21.48
+        },
+        "leaf_crest_diagnostics": {
+          "num_leaves": 390,
+          "avg_leaf_size": 21.01,
+          "crest_p50": 1.224,
+          "crest_p95": 1.61,
+          "crest_p99": 1.748,
+          "crest_max": 2.146,
+          "leaves_above_kappa0": 0
+        }
+      },
+      "real_kv_decoy_needle": {
+        "vanilla_birch_tc": {
+          "rel_l2": 0.837977,
+          "cosine_sim": 0.556711,
+          "p2p_token_pct": 0.0,
+          "p2p_leaf_pct": 0.0,
+          "p2_leaf_pct": 30.946,
+          "p0_leaf_pct": 69.054,
+          "needle_p2p_recall": 0.0,
+          "needle_leaf_id": 66,
+          "needle_exact_mass": 0.2882
+        },
+        "samuelson_beta": {
+          "rel_l2": 0.838118,
+          "cosine_sim": 0.556539,
+          "p2p_token_pct": 2.096,
+          "p2p_leaf_pct": 1.279,
+          "p2_leaf_pct": 26.854,
+          "p0_leaf_pct": 71.867,
+          "needle_p2p_recall": 0.0,
+          "needle_leaf_id": 66,
+          "needle_exact_mass": 0.2882,
+          "beta_value": 7.937
+        },
+        "outlier_guard_1float": {
+          "rel_l2": 0.009313,
+          "cosine_sim": 0.999977,
+          "p2p_token_pct": 0.751,
+          "p2p_leaf_pct": 0.256,
+          "p2_leaf_pct": 30.946,
+          "p0_leaf_pct": 68.798,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 66,
+          "needle_exact_mass": 0.2882,
+          "guard_triggered_leaves": 1,
+          "total_leaves": 391,
+          "p2p_overhead_vs_vanilla_pct": 0.751
+        },
+        "outlier_guard_4bit_p2p": {
+          "rel_l2": 0.027635,
+          "cosine_sim": 0.999641,
+          "p2p_token_pct": 0.751,
+          "p2p_leaf_pct": 0.256,
+          "p2_leaf_pct": 30.946,
+          "p0_leaf_pct": 68.798,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 66,
+          "needle_exact_mass": 0.2882,
+          "vram_compression_vs_fp16": 1.716,
+          "offload_vram_compression_vs_fp16": 2.966,
+          "vanilla_birch_overhead_vs_fp16": 1.238,
+          "proj_128k_fp16_mb": 64.0,
+          "proj_128k_quant_all_resident_mb": 37.31,
+          "proj_128k_quant_offload_mb": 21.58
+        },
+        "leaf_crest_diagnostics": {
+          "num_leaves": 391,
+          "avg_leaf_size": 21.11,
+          "crest_p50": 1.225,
+          "crest_p95": 1.622,
+          "crest_p99": 1.762,
+          "crest_max": 7.806,
+          "leaves_above_kappa0": 1
+        },
+        "diagnostics": {
+          "decoy_leaf_size": 62,
+          "needle_z_score": 7.81,
+          "leaf_crest_factor": 7.806,
+          "leaf_r_max_eff": 77.7081,
+          "s_mu_decoy": -7.87,
+          "s_needle": 8.143,
+          "bg_max_logit": 1.379
+        }
+      },
+      "real_kv_5th_pc_orthogonal_needle": {
+        "vanilla_birch_tc": {
+          "rel_l2": 1.027997,
+          "cosine_sim": 0.010072,
+          "p2p_token_pct": 1.829,
+          "p2p_leaf_pct": 2.558,
+          "p2_leaf_pct": 5.882,
+          "p0_leaf_pct": 91.56,
+          "needle_p2p_recall": 0.0,
+          "needle_leaf_id": 328,
+          "needle_exact_mass": 1.0
+        },
+        "samuelson_beta": {
+          "rel_l2": 1.030195,
+          "cosine_sim": 0.000576,
+          "p2p_token_pct": 6.494,
+          "p2p_leaf_pct": 4.859,
+          "p2_leaf_pct": 9.974,
+          "p0_leaf_pct": 85.166,
+          "needle_p2p_recall": 0.0,
+          "needle_leaf_id": 328,
+          "needle_exact_mass": 1.0,
+          "beta_value": 7.937
+        },
+        "outlier_guard_1float": {
+          "rel_l2": 0.0,
+          "cosine_sim": 1.0,
+          "p2p_token_pct": 2.581,
+          "p2p_leaf_pct": 2.813,
+          "p2_leaf_pct": 5.882,
+          "p0_leaf_pct": 91.304,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 328,
+          "needle_exact_mass": 1.0,
+          "guard_triggered_leaves": 1,
+          "total_leaves": 391,
+          "p2p_overhead_vs_vanilla_pct": 0.752
+        },
+        "outlier_guard_4bit_p2p": {
+          "rel_l2": 0.031942,
+          "cosine_sim": 0.99949,
+          "p2p_token_pct": 2.581,
+          "p2p_leaf_pct": 2.813,
+          "p2_leaf_pct": 5.882,
+          "p0_leaf_pct": 91.304,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 328,
+          "needle_exact_mass": 1.0,
+          "vram_compression_vs_fp16": 1.716,
+          "offload_vram_compression_vs_fp16": 2.988,
+          "vanilla_birch_overhead_vs_fp16": 1.238,
+          "proj_128k_fp16_mb": 64.0,
+          "proj_128k_quant_all_resident_mb": 37.31,
+          "proj_128k_quant_offload_mb": 21.42
+        },
+        "leaf_crest_diagnostics": {
+          "num_leaves": 391,
+          "avg_leaf_size": 21.11,
+          "crest_p50": 1.225,
+          "crest_p95": 1.622,
+          "crest_p99": 1.762,
+          "crest_max": 3.133,
+          "leaves_above_kappa0": 1
+        },
+        "diagnostics": {
+          "leaf_size": 62,
+          "rank4_sigma_hat": 0.0,
+          "leaf_crest_factor": 3.133,
+          "leaf_r_max_eff": 33.4106,
+          "s_mu_leaf": -27.816,
+          "s_needle": 43.376,
+          "bg_max_logit": 11.47
+        }
+      }
+    },
+    "layer_21": {
+      "num_leaves": 250,
+      "cpu_index_build_s": 1.898,
+      "real_diffuse_prose": {
+        "vanilla_birch_tc": {
+          "rel_l2": 0.647063,
+          "cosine_sim": 0.869648,
+          "p2p_token_pct": 2.466,
+          "p2p_leaf_pct": 2.4,
+          "p2_leaf_pct": 4.0,
+          "p0_leaf_pct": 93.6
+        },
+        "samuelson_beta": {
+          "rel_l2": 0.037243,
+          "cosine_sim": 0.999508,
+          "p2p_token_pct": 2.954,
+          "p2p_leaf_pct": 2.8,
+          "p2_leaf_pct": 4.8,
+          "p0_leaf_pct": 92.4,
+          "beta_value": 7.937
+        },
+        "outlier_guard_1float": {
+          "rel_l2": 0.647063,
+          "cosine_sim": 0.869648,
+          "p2p_token_pct": 2.466,
+          "p2p_leaf_pct": 2.4,
+          "p2_leaf_pct": 4.0,
+          "p0_leaf_pct": 93.6,
+          "guard_triggered_leaves": 0,
+          "total_leaves": 250,
+          "p2p_overhead_vs_vanilla_pct": 0.0
+        },
+        "outlier_guard_4bit_p2p": {
+          "rel_l2": 0.670305,
+          "cosine_sim": 0.860421,
+          "p2p_token_pct": 2.466,
+          "p2p_leaf_pct": 2.4,
+          "p2_leaf_pct": 4.0,
+          "p0_leaf_pct": 93.6,
+          "vram_compression_vs_fp16": 2.153,
+          "offload_vram_compression_vs_fp16": 4.24,
+          "vanilla_birch_overhead_vs_fp16": 1.153,
+          "proj_128k_fp16_mb": 64.0,
+          "proj_128k_quant_all_resident_mb": 29.73,
+          "proj_128k_quant_offload_mb": 15.09
+        },
+        "leaf_crest_diagnostics": {
+          "num_leaves": 250,
+          "avg_leaf_size": 32.77,
+          "crest_p50": 1.22,
+          "crest_p95": 1.412,
+          "crest_p99": 1.519,
+          "crest_max": 1.65,
+          "leaves_above_kappa0": 0
+        }
+      },
+      "real_natural_needle": {
+        "vanilla_birch_tc": {
+          "rel_l2": 0.647063,
+          "cosine_sim": 0.869648,
+          "p2p_token_pct": 2.466,
+          "p2p_leaf_pct": 2.4,
+          "p2_leaf_pct": 4.0,
+          "p0_leaf_pct": 93.6,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 184,
+          "needle_exact_mass": 0.0113
+        },
+        "samuelson_beta": {
+          "rel_l2": 0.037243,
+          "cosine_sim": 0.999508,
+          "p2p_token_pct": 2.954,
+          "p2p_leaf_pct": 2.8,
+          "p2_leaf_pct": 4.8,
+          "p0_leaf_pct": 92.4,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 184,
+          "needle_exact_mass": 0.0113,
+          "beta_value": 7.937
+        },
+        "outlier_guard_1float": {
+          "rel_l2": 0.647063,
+          "cosine_sim": 0.869648,
+          "p2p_token_pct": 2.466,
+          "p2p_leaf_pct": 2.4,
+          "p2_leaf_pct": 4.0,
+          "p0_leaf_pct": 93.6,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 184,
+          "needle_exact_mass": 0.0113,
+          "guard_triggered_leaves": 0,
+          "total_leaves": 250,
+          "p2p_overhead_vs_vanilla_pct": 0.0
+        },
+        "outlier_guard_4bit_p2p": {
+          "rel_l2": 0.670305,
+          "cosine_sim": 0.860421,
+          "p2p_token_pct": 2.466,
+          "p2p_leaf_pct": 2.4,
+          "p2_leaf_pct": 4.0,
+          "p0_leaf_pct": 93.6,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 184,
+          "needle_exact_mass": 0.0113,
+          "vram_compression_vs_fp16": 2.153,
+          "offload_vram_compression_vs_fp16": 4.24,
+          "vanilla_birch_overhead_vs_fp16": 1.153,
+          "proj_128k_fp16_mb": 64.0,
+          "proj_128k_quant_all_resident_mb": 29.73,
+          "proj_128k_quant_offload_mb": 15.09
+        },
+        "leaf_crest_diagnostics": {
+          "num_leaves": 250,
+          "avg_leaf_size": 32.77,
+          "crest_p50": 1.22,
+          "crest_p95": 1.412,
+          "crest_p99": 1.519,
+          "crest_max": 1.65,
+          "leaves_above_kappa0": 0
+        }
+      },
+      "real_kv_decoy_needle": {
+        "vanilla_birch_tc": {
+          "rel_l2": 0.945985,
+          "cosine_sim": 0.324305,
+          "p2p_token_pct": 0.0,
+          "p2p_leaf_pct": 0.0,
+          "p2_leaf_pct": 33.466,
+          "p0_leaf_pct": 66.534,
+          "needle_p2p_recall": 0.0,
+          "needle_leaf_id": 69,
+          "needle_exact_mass": 0.309
+        },
+        "samuelson_beta": {
+          "rel_l2": 0.945763,
+          "cosine_sim": 0.324937,
+          "p2p_token_pct": 0.642,
+          "p2p_leaf_pct": 0.398,
+          "p2_leaf_pct": 33.466,
+          "p0_leaf_pct": 66.135,
+          "needle_p2p_recall": 0.0,
+          "needle_leaf_id": 69,
+          "needle_exact_mass": 0.309,
+          "beta_value": 7.937
+        },
+        "outlier_guard_1float": {
+          "rel_l2": 0.01188,
+          "cosine_sim": 0.999981,
+          "p2p_token_pct": 0.751,
+          "p2p_leaf_pct": 0.398,
+          "p2_leaf_pct": 33.466,
+          "p0_leaf_pct": 66.135,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 69,
+          "needle_exact_mass": 0.309,
+          "guard_triggered_leaves": 1,
+          "total_leaves": 251,
+          "p2p_overhead_vs_vanilla_pct": 0.751
+        },
+        "outlier_guard_4bit_p2p": {
+          "rel_l2": 0.030567,
+          "cosine_sim": 0.999582,
+          "p2p_token_pct": 0.751,
+          "p2p_leaf_pct": 0.398,
+          "p2_leaf_pct": 33.466,
+          "p0_leaf_pct": 66.135,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 69,
+          "needle_exact_mass": 0.309,
+          "vram_compression_vs_fp16": 2.157,
+          "offload_vram_compression_vs_fp16": 4.224,
+          "vanilla_birch_overhead_vs_fp16": 1.153,
+          "proj_128k_fp16_mb": 64.0,
+          "proj_128k_quant_all_resident_mb": 29.68,
+          "proj_128k_quant_offload_mb": 15.15
+        },
+        "leaf_crest_diagnostics": {
+          "num_leaves": 251,
+          "avg_leaf_size": 32.88,
+          "crest_p50": 1.221,
+          "crest_p95": 1.422,
+          "crest_p99": 1.559,
+          "crest_max": 7.806,
+          "leaves_above_kappa0": 1
+        },
+        "diagnostics": {
+          "decoy_leaf_size": 62,
+          "needle_z_score": 7.81,
+          "leaf_crest_factor": 7.806,
+          "leaf_r_max_eff": 72.1071,
+          "s_mu_decoy": -7.723,
+          "s_needle": 8.29,
+          "bg_max_logit": 1.559
+        }
+      },
+      "real_kv_5th_pc_orthogonal_needle": {
+        "vanilla_birch_tc": {
+          "rel_l2": 1.004461,
+          "cosine_sim": 0.032361,
+          "p2p_token_pct": 6.966,
+          "p2p_leaf_pct": 5.976,
+          "p2_leaf_pct": 9.96,
+          "p0_leaf_pct": 84.064,
+          "needle_p2p_recall": 0.0,
+          "needle_leaf_id": 223,
+          "needle_exact_mass": 1.0
+        },
+        "samuelson_beta": {
+          "rel_l2": 1.005045,
+          "cosine_sim": 0.028822,
+          "p2p_token_pct": 8.117,
+          "p2p_leaf_pct": 6.773,
+          "p2_leaf_pct": 10.359,
+          "p0_leaf_pct": 82.869,
+          "needle_p2p_recall": 0.0,
+          "needle_leaf_id": 223,
+          "needle_exact_mass": 1.0,
+          "beta_value": 7.937
+        },
+        "outlier_guard_1float": {
+          "rel_l2": 0.0,
+          "cosine_sim": 1.0,
+          "p2p_token_pct": 7.717,
+          "p2p_leaf_pct": 6.375,
+          "p2_leaf_pct": 9.96,
+          "p0_leaf_pct": 83.665,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 223,
+          "needle_exact_mass": 1.0,
+          "guard_triggered_leaves": 1,
+          "total_leaves": 251,
+          "p2p_overhead_vs_vanilla_pct": 0.751
+        },
+        "outlier_guard_4bit_p2p": {
+          "rel_l2": 0.032086,
+          "cosine_sim": 0.999486,
+          "p2p_token_pct": 7.717,
+          "p2p_leaf_pct": 6.375,
+          "p2_leaf_pct": 9.96,
+          "p0_leaf_pct": 83.665,
+          "needle_p2p_recall": 1.0,
+          "needle_leaf_id": 223,
+          "needle_exact_mass": 1.0,
+          "vram_compression_vs_fp16": 2.157,
+          "offload_vram_compression_vs_fp16": 4.245,
+          "vanilla_birch_overhead_vs_fp16": 1.153,
+          "proj_128k_fp16_mb": 64.0,
+          "proj_128k_quant_all_resident_mb": 29.68,
+          "proj_128k_quant_offload_mb": 15.08
+        },
+        "leaf_crest_diagnostics": {
+          "num_leaves": 251,
+          "avg_leaf_size": 32.88,
+          "crest_p50": 1.221,
+          "crest_p95": 1.422,
+          "crest_p99": 1.559,
+          "crest_max": 3.133,
+          "leaves_above_kappa0": 1
+        },
+        "diagnostics": {
+          "leaf_size": 62,
+          "rank4_sigma_hat": 0.0,
+          "leaf_crest_factor": 3.133,
+          "leaf_r_max_eff": 31.001,
+          "s_mu_leaf": -22.137,
+          "s_needle": 33.601,
+          "bg_max_logit": 8.454
+        }
+      }
+    }
+  },
+  "triton_kernel_benchmark": {
+    "status": "ok",
+    "patch_detected": true,
+    "seq_len": 8192,
+    "H_kv": 4,
+    "G": 7,
+    "head_dim": 128,
+    "gpu_tree_build_ms": 1703.31,
+    "mean_leaves": 748.2,
+    "sdpa_us": 38.37,
+    "triton_vanilla_us": 494.8,
+    "vanilla_speedup_vs_sdpa": 0.078,
+    "vanilla_rel_l2": 0.002747,
+    "vanilla_p2p_leaves_mean": 47.25,
+    "triton_guard_us": 347.43,
+    "guard_speedup_vs_sdpa": 0.11,
+    "guard_latency_overhead_pct": -29.78,
+    "guard_rel_l2": 0.002747,
+    "guard_p2p_leaves_mean": 47.25,
+    "guard_triggered_leaves": 0
+  }
+}

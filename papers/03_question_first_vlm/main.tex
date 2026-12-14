@@ -1,0 +1,265 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[margin=0.68in,columnsep=0.22in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{times}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepgfplotslibrary{groupplots}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,citecolor=blue!55!black,linkcolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
+\usepackage{titlesec}
+
+\titlespacing*{\section}{0pt}{6.5pt plus 2pt minus 1pt}{2.5pt plus 1pt}
+\titlespacing*{\subsection}{0pt}{4.5pt plus 1pt minus 1pt}{2pt plus 1pt}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.5em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.5em}{}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+\setlength{\textfloatsep}{7pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{2pt}
+
+\title{\vspace{-1.2em}\textbf{Question-First Breaks Prompt-Time Visual Grounding: Formal Proof and Empirical Disproof on Qwen2.5-VL-3B}}
+
+\author{
+  arXiv Frontier Lab \\
+  \small\texttt{Companion Technical Report addressing Ghazanfari et al.\ (arXiv:2612.18988) | Real-GPU Validation on RTX 4090}
+}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\citet{ghazanfari2026looking} (\emph{Looking Without Seeing}, arXiv:2612.18988) showed that Vision-Language Models (VLMs) freeze visual evidence into mid-depth question KV states during Image-First prefill ($[I, Q, G]$), enabling post-prefill eviction of all visual KV slices with minimal QA accuracy loss.
+In their Discussion, the authors leave an untested conjecture: \emph{``A question-first order would let image tokens condition on the question\ldots we have not tested it.''}
+We resolve this conjecture both formally and empirically on real \texttt{Qwen/Qwen2.5-VL-3B-Instruct} (\texttt{bfloat16}, NVIDIA GeForce RTX~4090, $n{=}30$ balanced 4-option visual QA items) as well as a 6-layer causal VLM reference.
+Formally, we prove via causal self-attention masking (Propositions~\ref{prop:zero_v2q}--\ref{prop:mi_collapse}) that reversing prompt order to Question-First ($[Q, I, G]$) enforces $A^{(\ell,h)}_{q,v}{\equiv}0$ and $\partial(K_Q^{(\ell)}, V_Q^{(\ell)})/\partial I {\equiv} 0$ across all layers, driving the conditional mutual information $I(g_t;\, I \mid K_Q, V_Q){=}0$ whenever visual KV slices are evicted post-prefill.
+Empirically on \texttt{Qwen/Qwen2.5-VL-3B-Instruct}, Image-First maintains positive mid-depth $V{\to}Q$ attention (\textbf{0.0860}), \textbf{96.67\%} Full-KV accuracy, and \textbf{90.00\%} Static-Eviction accuracy while saving \textbf{75.21\%} decode KV bytes ($-14.93\%$ $\Delta H$).
+Switching to Question-First zeroes $V{\to}Q$ attention identically (\textbf{0.0000}), lowers Full-KV accuracy to \textbf{66.67\%}, and causes Static Post-Prefill Eviction to \textbf{collapse to 30.00\%} (\textbf{$-36.67$\,pts}, near 25\% chance, with \textbf{0/14} accuracy on spatial and quadrant tasks and a \textbf{+32.60\%} decode entropy spike).
+To make visual KV eviction production-safe across chat templates, we propose a two-layer defense (Theorem~\ref{thm:guard}): a zero-overhead prefill layout detector (\texttt{QuestionFirstGuard}) that detects \textbf{100.0\%} of Question-First prompts ($0.0\%$ false positives on Image-First) and restores \textbf{66.67\%} exact Full-KV parity while preserving $75.21\%$ Image-First KV savings, paired with an onset-locked entropy re-hydration controller (\texttt{Adaptive}) that recovers \textbf{60.00\%} accuracy ($86.67\%$ re-hydration) when eviction is unguarded.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Modern decoder-only Vision-Language Models (VLMs) \citep{liu2023llava,bai2025qwen25vl,chen2024internvl} prepend hundreds to thousands of visual patch tokens per image, making autoregressive KV-cache memory and decode bandwidth a dominant serving bottleneck \citep{vaswani2017attention,shannon1948mathematical}.
+Visual token pruning and KV-compression systems \citep{chen2024fastv,zhang2024sparsevlm,xiao2024streamingllm} exploit visual redundancy to shrink prefill or decode memory.
+Most sharply, \citet{ghazanfari2026looking} demonstrated that under standard Image-First prompts ($[I, Q, G]$), visual grounding in option-based QA is \emph{frozen at the prompt}: mid-depth question tokens attend to relevant image patches during prefill, allowing all image KV slices to be evicted before decode with minimal accuracy degradation.
+
+However, in their Discussion, \citet{ghazanfari2026looking} pose an open architectural question: what happens under \emph{Question-First} ordering ($[Q, I, G]$), where image tokens follow the question and can therefore condition on it?
+This ordering occurs naturally in multi-turn chat, system-prompted agents, and interleaved document workflows.
+We show that Question-First \emph{breaks} prompt-time visual grounding inside the question KV cache---making blind post-prefill visual KV eviction catastrophic.
+Our contributions are:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Formal Causal-Mask Proof (Propositions~\ref{prop:zero_v2q}--\ref{prop:mi_collapse}):} We prove strictly that under $[Q, I, G]$, $A^{(\ell,h)}_{q,v}{\equiv}0$, $\partial(K_Q^{(\ell)}, V_Q^{(\ell)})/\partial I{\equiv}0$, and by the Data Processing Inequality \citep{cover2006elements}, $I(g_t; I \mid K_Q, V_Q){=}0$ after image-KV eviction.
+  \item \textbf{Real-GPU Empirical Disproof on \texttt{Qwen2.5-VL-3B-Instruct}:} On an NVIDIA GeForce RTX~4090 ($n{=}30$ balanced 4-option visual QA items across 4 visual reasoning categories), Question-First zeroes mid-depth $V{\to}Q$ attention ($0.0860{\to}0.0000$) and causes Static Eviction to collapse from $66.67\%$ to \textbf{30.00\%} ($-36.67$\,pts, $+32.60\%$ entropy spike), vs.\ $96.67\%{\to}90.00\%$ ($-14.93\%$ $\Delta H$) on Image-First.
+  \item \textbf{Production-Safe Two-Layer Defense (Theorem~\ref{thm:guard}):} Our proactive \texttt{QuestionFirstGuard} detects $100\%$ of Question-First prompts with zero overhead and $0\%$ false triggers on Image-First (restoring exact $66.67\%$ parity while keeping $75.21\%$ Image-First KV savings), complemented by reactive onset-locked entropy re-hydration ($60.00\%$ recovery on unguarded prompts, $100\%$ on dense captioning).
+\end{enumerate}
+
+\section{Formal Causal-Mask Analysis}
+\label{sec:proof}
+
+Consider a decoder-only VLM with $L$ causal self-attention layers and $H$ heads operating on a token sequence partitioned into contiguous index sets:
+$I$ (image patch tokens, $|I|{=}n_I$), $Q$ (question tokens, $|Q|{=}n_Q$), and $G$ (generated decode tokens, $|G|{=}n_G$).
+At every layer $\ell{\in}\{1,\dots,L\}$ and head $h{\in}\{1,\dots,H\}$, standard causal self-attention applies the lower-triangular mask $M_{ij}{=}0$ for $j{\le}i$ and $M_{ij}{=}-\infty$ for $j{>}i$:
+\begin{equation}
+  A^{(\ell,h)}_{ij} = \operatorname{softmax}_j\!\left(\frac{q^{(\ell,h)\top}_i k^{(\ell,h)}_j}{\sqrt{d_h}} + M_{ij}\right), \quad A^{(\ell,h)}_{ij} = 0 \;\;\forall\, j{>}i. \label{eq:causal}
+\end{equation}
+
+\begin{proposition}[Strict Zero $V{\to}Q$ Grounding Flow under Question-First]
+\label{prop:zero_v2q}
+Under Question-First ordering $[Q, I, G]$, every question position $q{\in}Q$ strictly precedes every image patch position $v{\in}I$ ($q{<}v$). Consequently:
+\begin{enumerate}[label=(\roman*),leftmargin=*,nosep]
+  \item $A^{(\ell,h)}_{q,v} = 0$ identically for all $\ell{\in}\{1,\dots,L\}$, $h{\in}\{1,\dots,H\}$, $q{\in}Q$, and $v{\in}I$.
+  \item The question hidden states and cached key-value projections are strictly invariant to the image $I$:
+  \begin{equation}
+    \frac{\partial \bigl(K^{(\ell)}_Q,\, V^{(\ell)}_Q\bigr)}{\partial I} \equiv 0 \qquad \forall\,\ell \in \{1,\dots,L\}. \label{eq:zero_grad}
+  \end{equation}
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Part~(i) follows directly from Eq.~\eqref{eq:causal} since $v{>}q \implies M_{q,v}{=}-\infty \implies A^{(\ell,h)}_{q,v}{=}0$.
+We prove (ii) by induction on layer depth $\ell$.
+At $\ell{=}0$, input token embeddings $h^{(0)}_Q$ depend exclusively on the text tokens $Q$, so $\partial h^{(0)}_Q/\partial I{\equiv}0$.
+Assume $\partial h^{(\ell-1)}_j/\partial I{\equiv}0$ for all $j{\le}\max(Q)$.
+Because every attention weight $A^{(\ell,h)}_{q,j}$ vanishes for $j{>}q$, the layer-$\ell$ causal self-attention, residual, normalization, and MLP update for any $q{\in}Q$ is a deterministic function $h^{(\ell)}_q{=}f_\ell\bigl(h^{(\ell-1)}_q, \{h^{(\ell-1)}_j : j{\le}q\}\bigr)$ depending exclusively on indices $j{\le}q{<}\min(I)$.
+By the inductive hypothesis, $\partial h^{(\ell)}_q/\partial I{\equiv}0$, and since $K^{(\ell)}_q{=}W^{(\ell)}_K h^{(\ell-1)}_q$ and $V^{(\ell)}_q{=}W^{(\ell)}_V h^{(\ell-1)}_q$, Eq.~\eqref{eq:zero_grad} holds for all $\ell{\in}\{1,\dots,L\}$.
+\end{proof}
+
+\begin{proposition}[Mutual Information Collapse Under Post-Prefill Image-KV Eviction]
+\label{prop:mi_collapse}
+Under Question-First ordering $[Q, I, G]$ with no trailing post-image text tokens, image tokens may condition on the question ($v{>}q \implies A^{(\ell,h)}_{v,q}{\ge}0$), writing question-conditioned visual evidence solely into $(K_I, V_I)$.
+\begin{enumerate}[label=(\roman*),leftmargin=*,nosep]
+  \item \textbf{Full-KV Decode (Sighted):} Decode tokens $g_t{\in}G$ satisfy $g_t{>}v$ and attend directly to $(K_I, V_I)$, preserving sighted visual access.
+  \item \textbf{Post-Prefill Image-KV Eviction (Blinded):} Evicting all visual indices $I$ leaves only $(K_Q, V_Q)$ (and prior generated tokens $G_{<t}$) in the decode cache. Since $g_t$ is generated via the Markov chain $I \perp (K_Q, V_Q) \to g_1 \to \dots \to g_t$, Proposition~\ref{prop:zero_v2q} and the Data Processing Inequality \citep{cover2006elements} yield, for every decode step $t{\ge}1$:
+  \begin{equation}
+    I\!\left(g_t;\, I \;\middle|\; K_Q, V_Q\right) = 0. \label{eq:dpi}
+  \end{equation}
+\end{enumerate}
+Hence blinded decode cannot exceed the image-independent text prior: accuracy on balanced $K$-option QA collapses toward chance ($1/K{=}25\%$ for $K{=}4$), and next-token Shannon entropy spikes toward $\log K$.
+\end{proposition}
+
+\begin{proof}
+By Proposition~\ref{prop:zero_v2q}, $(K_Q, V_Q)$ is a deterministic function of $Q$ independent of $I$, so $I((K_Q,V_Q); I){=}0$.
+Once $(K_I, V_I)$ is removed before step $t{=}1$, each next-token distribution $P(g_t \mid K_Q, V_Q, G_{<t})$ depends only on $(K_Q, V_Q, G_{<t})$.
+By induction over $t{\ge}1$ and the Data Processing Inequality, $I(g_t; I \mid K_Q, V_Q){\le}I(G_{<t}; I \mid K_Q, V_Q){=}0$.
+\end{proof}
+
+\begin{remark}[Effect of Chat-Template Trailing Delimiters in Real VLMs]
+In real instruction-tuned VLMs such as \texttt{Qwen2.5-VL}, even a Question-First chat template appends a short assistant header ($T_{\mathrm{tail}}$, e.g.\ \texttt{<|im\_end|>\textbackslash n<|im\_start|>assistant\textbackslash n}, $3\text{--}5$ tokens) \emph{after} the image span.
+While Proposition~\ref{prop:zero_v2q} still holds strictly on the entire question span $Q$ ($V{\to}Q{\equiv}0$), those few post-image template tokens can carry coarse global image gist (e.g.\ a single centered color), explaining why real \texttt{Qwen2.5-VL-3B} retains partial coarse shape accuracy while fine-grained spatial/quadrant reasoning collapses completely to $0/14$ (Section~\ref{sec:exp}).
+\end{remark}
+
+\section{Two-Layer Production-Safe Mitigation}
+\label{sec:mitigation}
+
+To deploy post-prefill visual KV eviction safely across arbitrary chat templates (\texttt{Qwen2.5-VL}, \texttt{InternVL3}, \texttt{LLaVA}) and task types, we combine a proactive prefill layout guard with a reactive entropy controller (Algorithm~\ref{alg:defense}):
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Defense 1: Proactive \texttt{QuestionFirstGuard} ($O(S)$ scan, zero decode cost).} Inspecting model-family visual delimiters (\texttt{<|vision\_start|>/<|image\_pad|>/<|vision\_end|>} for \texttt{Qwen2.5-VL}, \texttt{<img>/<IMG\_CONTEXT>} for \texttt{InternVL3}, \texttt{<image>} for \texttt{LLaVA}), we count leading text tokens $L_{\mathrm{lead}}$ before the first visual token and trailing text tokens $L_{\mathrm{tail}}$ after the last visual token, flagging $\texttt{is\_qf} \iff (L_{\mathrm{lead}}{>}L_{\mathrm{tail}}) \wedge (L_{\mathrm{tail}}{<}\tau_{\mathrm{tail}})$ ($\tau_{\mathrm{tail}}{=}12$). When flagged, post-prefill visual eviction is skipped before decode begins.
+  \item \textbf{Defense 2: Reactive \texttt{OnsetLockedEntropyController}.} Whenever eviction is active (e.g.\ Image-First dense captioning or unguarded Question-First), we monitor each decode step's next-token Shannon entropy $H_t$ against the sighted prefill baseline $H_{\mathrm{base}}{=}\max(H_0, 0.35)$. If $\Delta H_t{=}H_t{-}H_{\mathrm{base}}{>}0.35$\,nats and $\Delta H_t/H_{\mathrm{base}}{>}35\%$, the controller locks onset, raises a hallucination warning, and re-hydrates visual KV slices from host offload before continuing sighted decode.
+\end{itemize}
+
+\begin{theorem}[Exact Full-KV Recovery and Image-First Preservation]
+\label{thm:guard}
+For any chat prompt whose question span exceeds the post-image delimiter threshold ($|Q|{\ge}\tau_{\mathrm{tail}}$) while the assistant turn header satisfies $|T_{\mathrm{tail}}|{<}\tau_{\mathrm{tail}}$:
+(i)~under Question-First ($[Q, I, T_{\mathrm{tail}}, G]$), \texttt{QuestionFirstGuard} triggers with probability $1$, preserving $(K_I, V_I)$ and guaranteeing bit-for-bit identical Full-KV outputs;
+(ii)~under Image-First ($[T_{\mathrm{sys}}, I, Q, T_{\mathrm{tail}}, G]$) with $|Q|{\ge}\tau_{\mathrm{tail}}$, the guard triggers with probability $0$, preserving full post-prefill visual KV byte savings ($n_I/S$).
+\end{theorem}
+
+\begin{proof}
+Under $[Q, I, T_{\mathrm{tail}}, G]$, $L_{\mathrm{tail}}{=}|T_{\mathrm{tail}}|{<}\tau_{\mathrm{tail}}{\le}|Q|{\le}L_{\mathrm{lead}}$, so both guard predicates hold and eviction is bypassed, keeping the exact prefill KV cache intact.
+Under $[T_{\mathrm{sys}}, I, Q, T_{\mathrm{tail}}, G]$, $L_{\mathrm{tail}}{=}|Q|{+}|T_{\mathrm{tail}}|{\ge}\tau_{\mathrm{tail}}$, falsifying $L_{\mathrm{tail}}{<}\tau_{\mathrm{tail}}$ and permitting full visual-span eviction.
+\end{proof}
+
+\begin{algorithm}[t]
+\caption{Two-Layer Visual KV Eviction Guard}
+\label{alg:defense}
+\begin{algorithmic}[1]
+\Require Prompt token IDs $x_{1:S}$, prefill \texttt{DynamicCache} $\mathcal{C}$, prefill logits $\ell_0$, family delimiter spec, threshold $\tau_{\mathrm{tail}}{=}12$.
+\State Locate visual span $\mathcal{V}{\subset}\{1,\dots,S\}$; compute $L_{\mathrm{lead}}, L_{\mathrm{tail}}$ and $\texttt{is\_qf} \gets (L_{\mathrm{lead}}{>}L_{\mathrm{tail}}) \wedge (L_{\mathrm{tail}}{<}\tau_{\mathrm{tail}})$.
+\If{\texttt{block\_qf} and \texttt{is\_qf}}
+  \State \Return full cache $\mathcal{C}$ (skip visual eviction; exact Full-KV decode).
+\EndIf
+\State Offload visual KV slices $\mathcal{C}[\mathcal{V}]$ to host RAM; retain text KV slices $\mathcal{C}[\bar{\mathcal{V}}]$; set $H_{\mathrm{base}} \gets \max(H(\operatorname{softmax}(\ell_0)), 0.35)$.
+\For{decode step $t = 1, 2, \dots$}
+  \State Compute next-token logits $\ell_t$ and entropy $H_t$; $\Delta H \gets H_t - H_{\mathrm{base}}$.
+  \If{\texttt{adaptive} and not \texttt{rehydrated} and $\Delta H{>}0.35$ and $\Delta H/H_{\mathrm{base}}{>}0.35$}
+    \State Restore visual KV slices from host offload; re-evaluate step $t$ sighted; lock $\texttt{rehydrated} \gets \texttt{True}$.
+  \EndIf
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\section{Empirical Validation on Qwen2.5-VL-3B (RTX 4090)}
+\label{sec:exp}
+
+\subsection{Experimental Protocol}
+We evaluate real \texttt{Qwen/Qwen2.5-VL-3B-Instruct} \citep{bai2025qwen25vl} (\texttt{bfloat16}, eager attention for exact mid-depth $V{\to}Q$ weight readout) on an NVIDIA GeForce RTX~4090 (PyTorch~2.8.0+cu128, CUDA~12.8; $158.01$\,s total wall time; \texttt{vlm\_question\_first\_results.json}).
+To ensure zero external download variance and balanced chance calibration, we construct a deterministic $n{=}30$ 4-option visual QA benchmark ($384{\times}384$ high-contrast RGB scenes; strictly balanced A/B/C/D labels; $256$ image patch tokens per prompt out of $338\text{--}346$ prompt tokens) spanning four visual grounding categories:
+\texttt{shape\_color} ($8$), \texttt{counting} ($8$), \texttt{spatial\_relation} ($7$), and \texttt{quadrant\_color} ($7$).
+Every item is evaluated under both Image-First ($[I, Q, G]$) and Question-First ($[Q, I, G]$) chat templates across four greedy-decode policies: \textbf{Full KV}, \textbf{Static Eviction} (masking all visual span tokens post-prefill), \textbf{\texttt{QuestionFirstGuard}}, and \textbf{Adaptive} ($\Delta H{>}0.35$, rel.\ ${>}35\%$).
+We also cross-check against our 6-layer causal VLM simulator (\texttt{benchmark\_results.json}, $N{=}20$ QA and $N{=}15$ Dense Captioning, zero trailing template tokens) to isolate the exact DPI limit.
+
+\begin{figure*}[t]
+  \centering
+  \input{figures/fig1_qwen25vl_question_first.tex}
+  \caption{\textbf{Empirical disproof on real \texttt{Qwen/Qwen2.5-VL-3B-Instruct} (NVIDIA RTX~4090, $n{=}30$).} (a)~QA accuracy across prompt orderings and eviction policies: Image-First retains $90.00\%$ under Static Eviction ($75.21\%$ KV saved), whereas Question-First collapses from $66.67\%$ to \textbf{30.00\%} ($-36.67$\,pts, near 25\% chance); \texttt{QuestionFirstGuard} restores exact $66.67\%$ parity and \texttt{Adaptive} recovers $60.00\%$. (b)~Mid-depth $V{\to}Q$ attention ($0.0860 \to 0.0000$) and decode entropy shift $\Delta H\%$ ($-14.93\%$ on Image-First vs.\ \textbf{+32.60\%} spike on Question-First Static Eviction, reduced to $0.00\%$ by Guard and $+5.86\%$ by Adaptive).}
+  \label{fig:qwen_vl}
+\end{figure*}
+
+\begin{table*}[t]
+  \centering
+  \caption{Real \texttt{Qwen/Qwen2.5-VL-3B-Instruct} RTX~4090 results ($n{=}30$; \texttt{vlm\_question\_first\_results.json}) alongside 6-layer causal simulator cross-check ($N{=}20$; \texttt{benchmark\_results.json}). Question-First zeroes $V{\to}Q$ attention identically ($0.0000$) and causes Static Eviction to collapse by $-36.67$\,pts on real \texttt{Qwen2.5-VL-3B} ($-75.0$\,pts to exact 25\% chance in the zero-tail simulator).}
+  \label{tab:vlm_main}
+  \scriptsize
+  \setlength{\tabcolsep}{4.0pt}
+  \begin{tabular}{@{}lllcccccc@{}}
+    \toprule
+    \textbf{Model / Suite} & \textbf{Ordering} & \textbf{Policy} & \textbf{Mid $V{\to}Q$} & \textbf{QA Acc.\ (\%)} & \textbf{Mean $H$ (nats)} & \textbf{$\Delta H$ (\%)} & \textbf{KV Save (\%)} & \textbf{Rehyd.\ (\%)} \\
+    \midrule
+    \multirow{8}{*}{\shortstack[l]{\textbf{Qwen2.5-VL-3B}\\(Real RTX~4090,\\$n{=}30$, \texttt{bf16})}}
+      & Image-First $[I,Q,G]$ & Full KV & 0.0860 & 96.67 & 0.6241 & $+0.00$ & 0.00 & 0.00 \\
+      & Image-First $[I,Q,G]$ & Static Eviction & 0.0860 & \textbf{90.00} & 0.5309 & $-14.93$ & \textbf{75.21} & 0.00 \\
+      & Image-First $[I,Q,G]$ & \textbf{\texttt{QuestionFirstGuard}} & 0.0860 & \textbf{90.00} & 0.5309 & $-14.93$ & \textbf{75.21} & 0.00 \\
+      & Image-First $[I,Q,G]$ & Adaptive (Entropy) & 0.0860 & 90.00 & 0.6184 & $-0.91$ & 0.00 & 100.00 \\
+      \cmidrule(lr){2-9}
+      & Question-First $[Q,I,G]$ & Full KV & \textbf{0.0000} & 66.67 & 0.4910 & $+0.00$ & 0.00 & 0.00 \\
+      & Question-First $[Q,I,G]$ & Static Eviction & \textbf{0.0000} & \textbf{30.00} & 0.6511 & \textbf{$+$32.60} & 75.21 & 0.00 \\
+      & Question-First $[Q,I,G]$ & \textbf{\texttt{QuestionFirstGuard}} & \textbf{0.0000} & \textbf{66.67} & 0.4910 & \textbf{$+$0.00} & 0.00 & 0.00 \\
+      & Question-First $[Q,I,G]$ & Adaptive (Entropy) & \textbf{0.0000} & 60.00 & 0.5198 & $+5.86$ & 10.00 & 86.67 \\
+    \midrule
+    \multirow{4}{*}{\shortstack[l]{6-Layer Causal\\Simulator ($N{=}20$,\\zero tail tokens)}}
+      & Image-First $[I,Q,G]$ & Static / Adaptive & 0.9990 & 100.00 & 0.6463 & $+7.95$ & 68.57 & 0.00 \\
+      & Question-First $[Q,I,G]$ & Full KV & 0.0000 & 100.00 & 0.4631 & $+0.00$ & 0.00 & 0.00 \\
+      & Question-First $[Q,I,G]$ & Static Eviction & 0.0000 & \textbf{25.00} & 1.3648 & \textbf{$+$194.69} & 68.57 & 0.00 \\
+      & Question-First $[Q,I,G]$ & Adaptive (Salient) & 0.0000 & \textbf{100.00} & 0.4575 & $-1.21$ & 49.29 & 100.00 \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\subsection{Key Empirical Findings}
+
+Table~\ref{tab:vlm_main}, Table~\ref{tab:categories}, and Figure~\ref{fig:qwen_vl} confirm Propositions~\ref{prop:zero_v2q}--\ref{prop:mi_collapse} and Theorem~\ref{thm:guard} on real \texttt{Qwen/Qwen2.5-VL-3B-Instruct}:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Exact Zero $V{\to}Q$ Attention:} Mid-depth $V{\to}Q$ attention drops from $0.0860$ (range $0.0695\text{--}0.0995$) under Image-First to identically \textbf{0.0000} across all $30/30$ Question-First prompts, directly validating Proposition~\ref{prop:zero_v2q}.
+  \item \textbf{Catastrophic Collapse Under Static Eviction:} While Image-First Static Eviction maintains \textbf{90.00\%} accuracy ($27/30$) at \textbf{75.21\%} KV byte savings (and lowers entropy by $-14.93\%$ as background visual noise is removed), Question-First Static Eviction \textbf{collapses by $-36.67$\,pts to 30.00\%} ($9/30$) while spiking decode entropy by \textbf{+32.60\%} ($0.4910{\to}0.6511$\,nats, $\Delta H{=}+0.1601$).
+  In the per-category breakdown (Table~\ref{tab:categories}), fine-grained spatial and quadrant tasks drop to \textbf{0/7 (0.0\%)} and \textbf{0/7 (0.0\%)}, counting collapses from $7/8$ to $3/8$ ($37.5\%$), and only coarse single-object \texttt{shape\_color} partially survives ($6/8$) via the $3\text{--}5$ post-image assistant header tokens.
+  \item \textbf{Even Full-KV Suffers Under Question-First:} Notably, even without eviction, \texttt{Qwen2.5-VL-3B} Full-KV accuracy drops from $96.67\%$ to $66.67\%$ under Question-First (most severely on \texttt{spatial\_relation}: $7/7{\to}2/7$), indicating strong instruction-tuning preference for Image-First prompts in addition to the causal-mask eviction barrier.
+  \item \textbf{\texttt{QuestionFirstGuard} Outperforms Pure Reactive Entropy:} \texttt{QuestionFirstGuard} detects \textbf{100.0\%} ($30/30$) of Question-First prompts and \textbf{0.0\%} ($0/30$) of Image-First prompts, simultaneously preserving \textbf{75.21\%} Image-First KV savings ($90.00\%$ acc.) and restoring exact \textbf{66.67\%} Question-First accuracy ($0.00\%$ entropy spike).
+  By contrast, uncalibrated reactive \texttt{Adaptive} recovers $60.00\%$ on Question-First ($86.67\%$ re-hydration, $10.00\%$ KV save) but false-triggers on $100\%$ of real Image-First prompts because early boilerplate tokens have lower prefill entropy than mid-sentence content tokens. Thus proactive layout guarding is essential on Image-First QA, while reactive entropy re-hydration remains critical for Image-First dense captioning (restoring simulator recall $12.0\%{\to}100.0\%$ and eliminating $60.0\%{\to}0.0\%$ hallucinations at $39.30\%$ KV savings).
+\end{enumerate}
+
+\begin{table}[t]
+  \centering
+  \caption{Per-category accuracy ($k/n$) on real \texttt{Qwen/Qwen2.5-VL-3B-Instruct} ($n{=}30$). Under Question-First Static Eviction, spatial and quadrant tasks collapse to \textbf{0/14}.}
+  \label{tab:categories}
+  \scriptsize
+  \setlength{\tabcolsep}{3.0pt}
+  \begin{tabular}{@{}lcccccc@{}}
+    \toprule
+    \textbf{Category ($n$)} & \textbf{IF Full} & \textbf{IF Stat.} & \textbf{QF Full} & \textbf{QF Stat.} & \textbf{QF Guard} & \textbf{QF Adapt.} \\
+    \midrule
+    \texttt{shape\_color} (8) & 8/8 & 8/8 & 8/8 & 6/8 & 8/8 & 8/8 \\
+    \texttt{counting} (8) & 8/8 & 6/8 & 7/8 & 3/8 & 7/8 & 6/8 \\
+    \texttt{spatial\_rel.} (7) & 7/7 & 7/7 & 2/7 & \textbf{0/7} & 2/7 & 1/7 \\
+    \texttt{quadrant\_col.} (7) & 6/7 & 6/7 & 3/7 & \textbf{0/7} & 3/7 & 3/7 \\
+    \midrule
+    \textbf{Total (30)} & \textbf{29/30} & \textbf{27/30} & \textbf{20/30} & \textbf{9/30} & \textbf{20/30} & \textbf{18/30} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Limitations and Future Work}
+\label{sec:limits}
+
+Our real-GPU disproof uses a controlled $n{=}30$ synthetic geometric visual QA benchmark on \texttt{Qwen/Qwen2.5-VL-3B-Instruct} to isolate visual grounding cleanly without textual priors or memorization leakage.
+Three follow-up evaluations are needed before full conference submission:
+(1)~running our ready-to-use HuggingFace evaluation harness on full \textsc{A-OKVQA} \citep{schwenk2022aokvqa} and \textsc{MMStar} \citep{chen2024mmstar} validation splits across larger backbones (\texttt{Qwen2.5-VL-7B-Instruct} and \texttt{InternVL3-8B} \citep{chen2024internvl});
+(2)~calibrating per-step entropy baselines (e.g.\ excluding boilerplate first-token entropy) so reactive \texttt{Adaptive} re-hydration achieves $0\%$ false triggers on real Image-First QA while retaining $100\%$ recall on open-ended captioning; and
+(3)~testing multi-image and multi-turn interleaved prompts $[I_1, Q_1, I_2, Q_2]$ where earlier images are frozen into $Q_1$ while newer images remain unfrozen.
+
+\section{Conclusion}
+We formally proved and empirically confirmed on real \texttt{Qwen/Qwen2.5-VL-3B-Instruct} (RTX~4090) that reversing prompt order to Question-First ($[Q, I, G]$) breaks prompt-time visual grounding inside the question KV cache ($V{\to}Q{=}0.0000$, $I(g_t; I \mid K_Q, V_Q){=}0$), causing post-prefill visual KV eviction to collapse QA accuracy from $66.67\%$ to $30.00\%$ ($0/14$ on spatial/quadrant items, $+32.60\%$ entropy spike).
+Our zero-overhead \texttt{QuestionFirstGuard} eliminates this failure mode with $100\%$ detection and $0\%$ Image-First false positives, making visual KV eviction safe for real-world VLM serving.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+\end{document}

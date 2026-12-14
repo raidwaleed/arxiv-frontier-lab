@@ -1,0 +1,276 @@
+{
+  "mode": "real_datasets",
+  "elapsed_s": 78.73,
+  "n_seeds": 10,
+  "n_rounds": 10,
+  "batch_size": 8,
+  "datasets": {
+    "esol": {
+      "dataset": "esol",
+      "data_source": "real_public_csv (https://deepchemdata.s3-us-west-1.amazonaws.com/datasets/delaney-processed.csv)",
+      "n_candidates": 1128,
+      "dim": 18,
+      "n_seeds": 10,
+      "n_init": 12,
+      "batch_size": 8,
+      "n_rounds": 10,
+      "methods": {
+        "Vanilla BOL": {
+          "final_regret_mean": 0.0115,
+          "final_regret_std": 0.0344,
+          "best_raw_mean": 1.556,
+          "raw_optimum": 1.58,
+          "mean_batch_diversity": 8.2187,
+          "mean_wall_time_s": 0.4042,
+          "mean_c_t": 0.5,
+          "mean_hyp_angle_deg": 90.04
+        },
+        "BOL-Adapt": {
+          "final_regret_mean": 0.177,
+          "final_regret_std": 0.0978,
+          "best_raw_mean": 1.209,
+          "raw_optimum": 1.58,
+          "mean_batch_diversity": 9.2263,
+          "mean_wall_time_s": 0.392,
+          "mean_c_t": 11.3326,
+          "mean_eps_hat": 0.8975,
+          "mean_hyp_angle_deg": 90.04
+        },
+        "BOL-Div": {
+          "final_regret_mean": 0.0138,
+          "final_regret_std": 0.0336,
+          "best_raw_mean": 1.551,
+          "raw_optimum": 1.58,
+          "mean_batch_diversity": 8.521,
+          "mean_wall_time_s": 0.4004,
+          "mean_c_t": 0.5,
+          "mean_hyp_angle_deg": 102.86
+        },
+        "BOL-AdaptDiv": {
+          "final_regret_mean": 0.0792,
+          "final_regret_std": 0.0975,
+          "best_raw_mean": 1.414,
+          "raw_optimum": 1.58,
+          "mean_batch_diversity": 9.0915,
+          "mean_wall_time_s": 0.4015,
+          "mean_c_t": 10.7139,
+          "mean_eps_hat": 0.8419,
+          "mean_hyp_angle_deg": 102.86
+        },
+        "BOL-AdaptDiv (c_max=2.0)": {
+          "final_regret_mean": 0.0253,
+          "final_regret_std": 0.0447,
+          "best_raw_mean": 1.527,
+          "raw_optimum": 1.58,
+          "mean_batch_diversity": 8.6618,
+          "mean_wall_time_s": 0.429,
+          "mean_c_t": 1.9905,
+          "mean_eps_hat": 0.7889,
+          "mean_hyp_angle_deg": 102.86
+        },
+        "GP-BO (Kriging Believer)": {
+          "final_regret_mean": 0.001,
+          "final_regret_std": 0.0019,
+          "best_raw_mean": 1.578,
+          "raw_optimum": 1.58,
+          "mean_batch_diversity": 8.3268,
+          "mean_wall_time_s": 0.2288
+        },
+        "Random Search": {
+          "final_regret_mean": 0.3057,
+          "final_regret_std": 0.1742,
+          "best_raw_mean": 0.9395,
+          "raw_optimum": 1.58,
+          "mean_batch_diversity": 5.528,
+          "mean_wall_time_s": 0.0013
+        }
+      },
+      "comparisons": {
+        "bol_adaptdiv_speedup_vs_gpbo": 0.57,
+        "bol_adaptdiv_vs_vanilla_regret_delta": 0.0677,
+        "bol_adaptdiv_cmax2_vs_vanilla_regret_delta": 0.0138,
+        "bol_adaptdiv_win_or_tie_rate_vs_vanilla": 0.3,
+        "bol_adaptdiv_cmax2_win_or_tie_rate_vs_vanilla": 0.4,
+        "bol_adaptdiv_win_rate_vs_random": 0.8
+      }
+    },
+    "concrete": {
+      "dataset": "concrete",
+      "data_source": "real_public_csv (https://raw.githubusercontent.com/stedy/Machine-Learning-with-R-datasets/master/concrete.csv)",
+      "n_candidates": 1030,
+      "dim": 8,
+      "n_seeds": 10,
+      "n_init": 12,
+      "batch_size": 8,
+      "n_rounds": 10,
+      "methods": {
+        "Vanilla BOL": {
+          "final_regret_mean": 0.0051,
+          "final_regret_std": 0.0153,
+          "best_raw_mean": 82.515,
+          "raw_optimum": 82.6,
+          "mean_batch_diversity": 4.4173,
+          "mean_wall_time_s": 0.4682,
+          "mean_c_t": 0.5,
+          "mean_hyp_angle_deg": 90.04
+        },
+        "BOL-Adapt": {
+          "final_regret_mean": 0.0195,
+          "final_regret_std": 0.0441,
+          "best_raw_mean": 82.275,
+          "raw_optimum": 82.6,
+          "mean_batch_diversity": 4.7677,
+          "mean_wall_time_s": 0.4879,
+          "mean_c_t": 11.4579,
+          "mean_eps_hat": 0.8523,
+          "mean_hyp_angle_deg": 90.04
+        },
+        "BOL-Div": {
+          "final_regret_mean": 0.0,
+          "final_regret_std": 0.0,
+          "best_raw_mean": 82.6,
+          "raw_optimum": 82.6,
+          "mean_batch_diversity": 4.3267,
+          "mean_wall_time_s": 0.4622,
+          "mean_c_t": 0.5,
+          "mean_hyp_angle_deg": 102.86
+        },
+        "BOL-AdaptDiv": {
+          "final_regret_mean": 0.0051,
+          "final_regret_std": 0.0153,
+          "best_raw_mean": 82.515,
+          "raw_optimum": 82.6,
+          "mean_batch_diversity": 4.6355,
+          "mean_wall_time_s": 0.4919,
+          "mean_c_t": 11.5118,
+          "mean_eps_hat": 0.8712,
+          "mean_hyp_angle_deg": 102.86
+        },
+        "BOL-AdaptDiv (c_max=2.0)": {
+          "final_regret_mean": 0.0051,
+          "final_regret_std": 0.0153,
+          "best_raw_mean": 82.515,
+          "raw_optimum": 82.6,
+          "mean_batch_diversity": 4.4818,
+          "mean_wall_time_s": 0.5368,
+          "mean_c_t": 2.0,
+          "mean_eps_hat": 0.8378,
+          "mean_hyp_angle_deg": 102.86
+        },
+        "GP-BO (Kriging Believer)": {
+          "final_regret_mean": 0.0,
+          "final_regret_std": 0.0,
+          "best_raw_mean": 82.6,
+          "raw_optimum": 82.6,
+          "mean_batch_diversity": 3.9577,
+          "mean_wall_time_s": 0.2361
+        },
+        "Random Search": {
+          "final_regret_mean": 0.2651,
+          "final_regret_std": 0.1237,
+          "best_raw_mean": 78.174,
+          "raw_optimum": 82.6,
+          "mean_batch_diversity": 3.7184,
+          "mean_wall_time_s": 0.0099
+        }
+      },
+      "comparisons": {
+        "bol_adaptdiv_speedup_vs_gpbo": 0.48,
+        "bol_adaptdiv_vs_vanilla_regret_delta": 0.0,
+        "bol_adaptdiv_cmax2_vs_vanilla_regret_delta": 0.0,
+        "bol_adaptdiv_win_or_tie_rate_vs_vanilla": 0.9,
+        "bol_adaptdiv_cmax2_win_or_tie_rate_vs_vanilla": 0.9,
+        "bol_adaptdiv_win_rate_vs_random": 1.0
+      }
+    },
+    "airfoil": {
+      "dataset": "airfoil",
+      "data_source": "real_public_csv (https://archive.ics.uci.edu/ml/machine-learning-databases/00291/airfoil_self_noise.dat)",
+      "n_candidates": 1503,
+      "dim": 5,
+      "n_seeds": 10,
+      "n_init": 12,
+      "batch_size": 8,
+      "n_rounds": 10,
+      "methods": {
+        "Vanilla BOL": {
+          "final_regret_mean": 0.0,
+          "final_regret_std": 0.0,
+          "best_raw_mean": -103.38,
+          "raw_optimum": -103.38,
+          "mean_batch_diversity": 3.3894,
+          "mean_wall_time_s": 0.4358,
+          "mean_c_t": 0.5,
+          "mean_hyp_angle_deg": 90.04
+        },
+        "BOL-Adapt": {
+          "final_regret_mean": 0.0,
+          "final_regret_std": 0.0,
+          "best_raw_mean": -103.38,
+          "raw_optimum": -103.38,
+          "mean_batch_diversity": 3.7836,
+          "mean_wall_time_s": 0.4701,
+          "mean_c_t": 10.3633,
+          "mean_eps_hat": 0.7592,
+          "mean_hyp_angle_deg": 90.04
+        },
+        "BOL-Div": {
+          "final_regret_mean": 0.0,
+          "final_regret_std": 0.0,
+          "best_raw_mean": -103.38,
+          "raw_optimum": -103.38,
+          "mean_batch_diversity": 3.5019,
+          "mean_wall_time_s": 0.4595,
+          "mean_c_t": 0.5,
+          "mean_hyp_angle_deg": 102.86
+        },
+        "BOL-AdaptDiv": {
+          "final_regret_mean": 0.0,
+          "final_regret_std": 0.0,
+          "best_raw_mean": -103.38,
+          "raw_optimum": -103.38,
+          "mean_batch_diversity": 3.7437,
+          "mean_wall_time_s": 0.4789,
+          "mean_c_t": 9.5837,
+          "mean_eps_hat": 0.7124,
+          "mean_hyp_angle_deg": 102.86
+        },
+        "BOL-AdaptDiv (c_max=2.0)": {
+          "final_regret_mean": 0.0,
+          "final_regret_std": 0.0,
+          "best_raw_mean": -103.38,
+          "raw_optimum": -103.38,
+          "mean_batch_diversity": 3.5281,
+          "mean_wall_time_s": 0.4902,
+          "mean_c_t": 2.0,
+          "mean_eps_hat": 0.6262,
+          "mean_hyp_angle_deg": 102.86
+        },
+        "GP-BO (Kriging Believer)": {
+          "final_regret_mean": 0.0,
+          "final_regret_std": 0.0,
+          "best_raw_mean": -103.38,
+          "raw_optimum": -103.38,
+          "mean_batch_diversity": 3.264,
+          "mean_wall_time_s": 0.2445
+        },
+        "Random Search": {
+          "final_regret_mean": 0.6151,
+          "final_regret_std": 0.1944,
+          "best_raw_mean": -107.6219,
+          "raw_optimum": -103.38,
+          "mean_batch_diversity": 2.9018,
+          "mean_wall_time_s": 0.0096
+        }
+      },
+      "comparisons": {
+        "bol_adaptdiv_speedup_vs_gpbo": 0.51,
+        "bol_adaptdiv_vs_vanilla_regret_delta": 0.0,
+        "bol_adaptdiv_cmax2_vs_vanilla_regret_delta": 0.0,
+        "bol_adaptdiv_win_or_tie_rate_vs_vanilla": 1.0,
+        "bol_adaptdiv_cmax2_win_or_tie_rate_vs_vanilla": 1.0,
+        "bol_adaptdiv_win_rate_vs_random": 1.0
+      }
+    }
+  }
+}

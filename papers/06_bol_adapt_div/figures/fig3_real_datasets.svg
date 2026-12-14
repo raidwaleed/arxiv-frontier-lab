@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480">
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<style>text { font-family: Arial, Helvetica, sans-serif; }</style>
+<rect x="88" y="62" width="482" height="328" fill="#FAFBFD" stroke="#2D343C" stroke-width="1.2"/>
+<text x="329.0" y="46" text-anchor="middle" font-size="14.5" font-weight="bold" fill="#1B365D">(a) Real Scientific Datasets Final Regret (10 Seeds, q=8)</text>
+<rect x="680" y="62" width="480" height="328" fill="#FAFBFD" stroke="#2D343C" stroke-width="1.2"/>
+<text x="920.0" y="46" text-anchor="middle" font-size="14.5" font-weight="bold" fill="#1B365D">(b) ESOL LOO Over-Inflation vs. c_max=2.0 Damping</text>
+<line x1="88" y1="390.0" x2="570" y2="390.0" stroke="#E4E8ED" stroke-dasharray="4,3"/>
+<text x="80" y="394.0" text-anchor="end" font-size="11" fill="#2D343C">0.00</text>
+<line x1="88" y1="321.7" x2="570" y2="321.7" stroke="#E4E8ED" stroke-dasharray="4,3"/>
+<text x="80" y="325.7" text-anchor="end" font-size="11" fill="#2D343C">0.15</text>
+<line x1="88" y1="253.3" x2="570" y2="253.3" stroke="#E4E8ED" stroke-dasharray="4,3"/>
+<text x="80" y="257.3" text-anchor="end" font-size="11" fill="#2D343C">0.30</text>
+<line x1="88" y1="185.0" x2="570" y2="185.0" stroke="#E4E8ED" stroke-dasharray="4,3"/>
+<text x="80" y="189.0" text-anchor="end" font-size="11" fill="#2D343C">0.45</text>
+<line x1="88" y1="116.7" x2="570" y2="116.7" stroke="#E4E8ED" stroke-dasharray="4,3"/>
+<text x="80" y="120.7" text-anchor="end" font-size="11" fill="#2D343C">0.60</text>
+<text x="26" y="226.0" text-anchor="middle" font-size="12" font-weight="bold" fill="#2D343C" transform="rotate(-90 26 226.0)">Final Simple Regret (lower is better)</text>
+<rect x="123.6" y="250.7" width="17" height="139.3" fill="#969EA6" stroke="#2D343C" stroke-width="0.8"/>
+<rect x="142.6" y="384.8" width="17" height="5.2" fill="#D55E00" stroke="#2D343C" stroke-width="0.8"/>
+<rect x="161.6" y="383.7" width="17" height="6.3" fill="#0072B2" stroke="#2D343C" stroke-width="0.8"/>
+<rect x="180.6" y="353.9" width="17" height="36.1" fill="#7A3E9D" stroke="#2D343C" stroke-width="0.8"/>
+<rect x="199.6" y="378.5" width="17" height="11.5" fill="#009E73" stroke="#2D343C" stroke-width="0.8"/>
+<rect x="218.6" y="388.0" width="17" height="2.0" fill="#5C6670" stroke="#2D343C" stroke-width="0.8"/>
+<text x="179.6" y="407" text-anchor="middle" font-size="11" fill="#2D343C">ESOL</text>
+<text x="179.6" y="420" text-anchor="middle" font-size="11" fill="#2D343C">(d=18)</text>
+<rect x="273.0" y="269.2" width="17" height="120.8" fill="#969EA6" stroke="#2D343C" stroke-width="0.8"/>
+<rect x="292.0" y="387.7" width="17" height="2.3" fill="#D55E00" stroke="#2D343C" stroke-width="0.8"/>
+<rect x="311.0" y="388.0" width="17" height="2.0" fill="#0072B2" stroke="#2D343C" stroke-width="0.8"/>
+<rect x="330.0" y="387.7" width="17" height="2.3" fill="#7A3E9D" stroke="#2D343C" stroke-width="0.8"/>
+<rect x="349.0" y="387.7" width="17" height="2.3" fill="#009E73" stroke="#2D343C" stroke-width="0.8"/>
+<rect x="368.0" y="388.0" width="17" height="2.0" fill="#5C6670" stroke="#2D343C" stroke-width="0.8"/>
+<text x="329.0" y="407" text-anchor="middle" font-size="11" fill="#2D343C">Concrete</text>
+<text x="329.0" y="420" text-anchor="middle" font-size="11" fill="#2D343C">(d=8)</text>
+<rect x="422.4" y="109.8" width="17" height="280.2" fill="#969EA6" stroke="#2D343C" stroke-width="0.8"/>
+<rect x="441.4" y="388.0" width="17" height="2.0" fill="#D55E00" stroke="#2D343C" stroke-width="0.8"/>
+<rect x="460.4" y="388.0" width="17" height="2.0" fill="#0072B2" stroke="#2D343C" stroke-width="0.8"/>
+<rect x="479.4" y="388.0" width="17" height="2.0" fill="#7A3E9D" stroke="#2D343C" stroke-width="0.8"/>
+<rect x="498.4" y="388.0" width="17" height="2.0" fill="#009E73" stroke="#2D343C" stroke-width="0.8"/>
+<rect x="517.4" y="388.0" width="17" height="2.0" fill="#5C6670" stroke="#2D343C" stroke-width="0.8"/>
+<text x="478.4" y="407" text-anchor="middle" font-size="11" fill="#2D343C">Airfoil</text>
+<text x="478.4" y="420" text-anchor="middle" font-size="11" fill="#2D343C">(d=5)</text>
+<rect x="100" y="72" width="240" height="62" fill="#FFFFFF" fill-opacity="0.94" stroke="#CCCCCC"/>
+<rect x="108" y="81" width="11" height="10" fill="#969EA6"/>
+<text x="124" y="90" font-size="9.5" fill="#2D343C">Random</text>
+<rect x="108" y="99" width="11" height="10" fill="#D55E00"/>
+<text x="124" y="108" font-size="9.5" fill="#2D343C">Vanilla</text>
+<rect x="108" y="117" width="11" height="10" fill="#0072B2"/>
+<text x="124" y="126" font-size="9.5" fill="#2D343C">BOL-Div</text>
+<rect x="224" y="81" width="11" height="10" fill="#7A3E9D"/>
+<text x="240" y="90" font-size="9.5" fill="#2D343C">AdaptDiv</text>
+<rect x="224" y="99" width="11" height="10" fill="#009E73"/>
+<text x="240" y="108" font-size="9.5" fill="#2D343C">AdaptDiv(c&lt;=2)</text>
+<rect x="224" y="117" width="11" height="10" fill="#5C6670"/>
+<text x="240" y="126" font-size="9.5" fill="#2D343C">GP-BO</text>
+<line x1="680" y1="390.0" x2="1160" y2="390.0" stroke="#E4E8ED" stroke-dasharray="4,3"/>
+<text x="672" y="394.0" text-anchor="end" font-size="11" fill="#2D343C">0.00</text>
+<line x1="680" y1="337.1" x2="1160" y2="337.1" stroke="#E4E8ED" stroke-dasharray="4,3"/>
+<text x="672" y="341.1" text-anchor="end" font-size="11" fill="#2D343C">0.05</text>
+<line x1="680" y1="284.2" x2="1160" y2="284.2" stroke="#E4E8ED" stroke-dasharray="4,3"/>
+<text x="672" y="288.2" text-anchor="end" font-size="11" fill="#2D343C">0.10</text>
+<line x1="680" y1="231.3" x2="1160" y2="231.3" stroke="#E4E8ED" stroke-dasharray="4,3"/>
+<text x="672" y="235.3" text-anchor="end" font-size="11" fill="#2D343C">0.15</text>
+<line x1="680" y1="178.4" x2="1160" y2="178.4" stroke="#E4E8ED" stroke-dasharray="4,3"/>
+<text x="672" y="182.4" text-anchor="end" font-size="11" fill="#2D343C">0.20</text>
+<line x1="680" y1="125.5" x2="1160" y2="125.5" stroke="#E4E8ED" stroke-dasharray="4,3"/>
+<text x="672" y="129.5" text-anchor="end" font-size="11" fill="#2D343C">0.25</text>
+<line x1="680" y1="72.6" x2="1160" y2="72.6" stroke="#E4E8ED" stroke-dasharray="4,3"/>
+<text x="672" y="76.6" text-anchor="end" font-size="11" fill="#2D343C">0.30</text>
+<text x="615" y="226.0" text-anchor="middle" font-size="12" font-weight="bold" fill="#2D343C" transform="rotate(-90 615 226.0)">ESOL Final Regret (Mean +/- SD)</text>
+<rect x="709.8" y="377.8" width="46" height="12.2" fill="#D55E00" stroke="#2D343C" stroke-width="0.9"/>
+<line x1="732.8" y1="341.4" x2="732.8" y2="390.0" stroke="#2D343C" stroke-width="1.4"/>
+<line x1="727.8" y1="341.4" x2="737.8" y2="341.4" stroke="#2D343C" stroke-width="1.4"/>
+<line x1="727.8" y1="390.0" x2="737.8" y2="390.0" stroke="#2D343C" stroke-width="1.4"/>
+<text x="732.8" y="336.4" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#2D343C">0.0115</text>
+<text x="732.8" y="407" text-anchor="middle" font-size="10" fill="#2D343C">Vanilla</text>
+<text x="732.8" y="420" text-anchor="middle" font-size="10" fill="#2D343C">(c=0.50)</text>
+<rect x="803.4" y="375.4" width="46" height="14.6" fill="#0072B2" stroke="#2D343C" stroke-width="0.9"/>
+<line x1="826.4" y1="339.8" x2="826.4" y2="390.0" stroke="#2D343C" stroke-width="1.4"/>
+<line x1="821.4" y1="339.8" x2="831.4" y2="339.8" stroke="#2D343C" stroke-width="1.4"/>
+<line x1="821.4" y1="390.0" x2="831.4" y2="390.0" stroke="#2D343C" stroke-width="1.4"/>
+<text x="826.4" y="334.8" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#2D343C">0.0138</text>
+<text x="826.4" y="407" text-anchor="middle" font-size="10" fill="#2D343C">BOL-Div</text>
+<text x="826.4" y="420" text-anchor="middle" font-size="10" fill="#2D343C">(c=0.50)</text>
+<rect x="897.0" y="363.2" width="46" height="26.8" fill="#009E73" stroke="#2D343C" stroke-width="0.9"/>
+<line x1="920.0" y1="315.9" x2="920.0" y2="390.0" stroke="#2D343C" stroke-width="1.4"/>
+<line x1="915.0" y1="315.9" x2="925.0" y2="315.9" stroke="#2D343C" stroke-width="1.4"/>
+<line x1="915.0" y1="390.0" x2="925.0" y2="390.0" stroke="#2D343C" stroke-width="1.4"/>
+<text x="920.0" y="310.9" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#2D343C">0.0253</text>
+<text x="920.0" y="407" text-anchor="middle" font-size="10" fill="#2D343C">AdaptDiv</text>
+<text x="920.0" y="420" text-anchor="middle" font-size="10" fill="#2D343C">(c&lt;=2, 1.99)</text>
+<rect x="990.6" y="306.2" width="46" height="83.8" fill="#7A3E9D" stroke="#2D343C" stroke-width="0.9"/>
+<line x1="1013.6" y1="203.0" x2="1013.6" y2="390.0" stroke="#2D343C" stroke-width="1.4"/>
+<line x1="1008.6" y1="203.0" x2="1018.6" y2="203.0" stroke="#2D343C" stroke-width="1.4"/>
+<line x1="1008.6" y1="390.0" x2="1018.6" y2="390.0" stroke="#2D343C" stroke-width="1.4"/>
+<text x="1013.6" y="198.0" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#2D343C">0.0792</text>
+<text x="1013.6" y="407" text-anchor="middle" font-size="10" fill="#2D343C">AdaptDiv</text>
+<text x="1013.6" y="420" text-anchor="middle" font-size="10" fill="#2D343C">(c=10.71)</text>
+<rect x="1084.2" y="202.7" width="46" height="187.3" fill="#C02A2A" stroke="#2D343C" stroke-width="0.9"/>
+<line x1="1107.2" y1="99.2" x2="1107.2" y2="306.2" stroke="#2D343C" stroke-width="1.4"/>
+<line x1="1102.2" y1="99.2" x2="1112.2" y2="99.2" stroke="#2D343C" stroke-width="1.4"/>
+<line x1="1102.2" y1="306.2" x2="1112.2" y2="306.2" stroke="#2D343C" stroke-width="1.4"/>
+<text x="1107.2" y="94.2" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#2D343C">0.1770</text>
+<text x="1107.2" y="407" text-anchor="middle" font-size="10" fill="#2D343C">Adapt</text>
+<text x="1107.2" y="420" text-anchor="middle" font-size="10" fill="#2D343C">(c=11.33)</text>
+<line x1="1005.6" y1="162.5" x2="928.0" y2="278.9" stroke="#009E73" stroke-width="2.4"/>
+<polygon points="928.0,278.9 929.0,267.5 938.1,273.6" fill="#009E73"/>
+<text x="924.8" y="152.5" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#009E73">c_max=2.0 cuts ESOL regret 3.1x</text>
+</svg>

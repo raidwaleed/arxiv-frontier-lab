@@ -25,6 +25,7 @@ class BirchTCConfig:
     use_outlier_guard: bool = False
     outlier_kappa_threshold: float = 2.45
     alpha_out: float = 1.0
+    outlier_ucb_cap: float = 80.0
 
     def __post_init__(self) -> None:
         if self.max_leaf_size < 1 or self.max_leaf_size > 64:
@@ -666,7 +667,21 @@ class BirchTCIndex:
         sigma_hat_sq = np.maximum(0.0, np.sum(self.lam_all[None, :, :] * (c * c), axis=2))
         sigma_hat = np.sqrt(sigma_hat_sq)
 
-        boost = self.config.beta * sigma_hat
+        # Eq. 13-14: Gaussian EVT-MAC UCB and uncorrupted denominator Z_tree_gauss
+        # Keeping Z_tree purely Gaussian prevents Cauchy-Schwarz outlier bounds on
+        # crest-flagged leaves from inflating Z_tree and starving other hot leaves.
+        boost_gauss = np.minimum(self.config.beta * sigma_hat, self.config.ucb_cap)
+        s_ucb_gauss = s_mu + boost_gauss
+        log_weighted_gauss = self.log_n_all[None, :] + s_ucb_gauss  # (G, M)
+        log_z_tree = logsumexp(log_weighted_gauss, axis=1)          # (G,)
+        p_ucb = np.exp(log_weighted_gauss - log_z_tree[:, None])    # (G, M)
+
+        tau_p2p, tau_p2 = self.compute_thresholds(self.num_leaves)
+
+        # Zero-sort direct threshold comparison per head (Gaussian EVT-MAC)
+        per_head_p2p = p_ucb >= tau_p2p
+        s_ucb = s_ucb_gauss
+
         guard_on = (
             self.config.use_outlier_guard
             if use_outlier_guard is None
@@ -674,20 +689,19 @@ class BirchTCIndex:
         )
         if guard_on:
             q_norm = np.linalg.norm(Q_tilde, axis=1, keepdims=True)  # (G, 1)
-            outlier_boost = self.config.alpha_out * q_norm * self.r_max_eff_all[None, :]
-            boost = np.maximum(boost, outlier_boost)
+            outlier_boost = np.minimum(
+                self.config.alpha_out * q_norm * self.r_max_eff_all[None, :],
+                self.config.outlier_ucb_cap,
+            )
+            has_outlier = self.r_max_eff_all[None, :] > 0.0
+            s_ucb_out = s_mu + outlier_boost
+            # Compare crest-flagged leaves in overflow-free log space against Z_tree_gauss:
+            # log(n_C) + s_ucb_out - log_z_tree >= log(tau_p2p)
+            log_ratio_out = (self.log_n_all[None, :] + s_ucb_out) - log_z_tree[:, None]
+            out_p2p = has_outlier & (log_ratio_out >= math.log(max(tau_p2p, 1e-30)))
+            per_head_p2p = per_head_p2p | out_p2p
+            s_ucb = np.where(has_outlier, np.maximum(s_ucb_gauss, s_ucb_out), s_ucb_gauss)
 
-        # Eq. 13 (+ optional Adaptive Outlier Guard):
-        s_ucb = s_mu + np.minimum(boost, self.config.ucb_cap)
-        # Eq. 14: Z_tree = sum_C n_C * exp(s_ucb_C)
-        log_weighted_ucb = self.log_n_all[None, :] + s_ucb  # (G, M)
-        log_z_tree = logsumexp(log_weighted_ucb, axis=1)    # (G,)
-        p_ucb = np.exp(log_weighted_ucb - log_z_tree[:, None])  # (G, M)
-
-        tau_p2p, tau_p2 = self.compute_thresholds(self.num_leaves)
-
-        # Zero-sort direct threshold comparison per head
-        per_head_p2p = p_ucb >= tau_p2p
         per_head_p2 = (p_ucb >= tau_p2) & (~per_head_p2p)
 
         # GQA-group union across G query heads
