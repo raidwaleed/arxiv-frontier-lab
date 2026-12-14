@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "receipts-mcp"
+version = "0.2.0"
+description = "Keep the Receipts: Doyle (1979) Justification Ledger MCP Server for Dialogue Revision (arXiv:2612.18963)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+keywords = ["mcp", "truth-maintenance-system", "dialogue-revision", "justification-ledger", "llm"]
+dependencies = []
+
+[project.scripts]
+receipts-mcp = "mcp_server:main"
+
+[tool.setuptools]
+py-modules = ["ledger", "mcp_server", "demo"]

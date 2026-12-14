@@ -1,0 +1,331 @@
+(* ============================================================================
+   PQP2P Formal ProVerif Specification (arXiv:2612.18453, Closing Section 9)
+   Models:
+     1. <=558-byte HPKE-style Encrypted Pairing Bundle (X25519 + HKDF + AEAD)
+     2. Commit-Reveal Short Authentication String (SAS) out-of-band check
+     3. HPKE Exporter -> Initial psk_0 & chain_key_0
+     4. Hybrid Live PQ-PSK Pump: X25519 + ML-KEM-768 combined via HKDF dual-PRF
+     5. Two-Phase Post-Quantum & Compromise Model:
+        - Phase 0: Pairing + Epoch 1 + Epoch 2 hybrid PQ-PSK rekeys
+        - Phase 1: Post-quantum CRQC breaks ALL classical X25519 exponents
+                   (HNDL) AND compromises Epoch 2 state (psk_2, chain_2)
+   ============================================================================ *)
+
+(* --- Types --- *)
+type G.
+type exponent.
+type key.
+type nonce.
+type kem_sk.
+type kem_pk.
+type kem_ct.
+type kem_ss.
+type kem_coins.
+
+(* --- Channels --- *)
+free c: channel.                   (* Public Dolev-Yao network channel *)
+free oob_sas: channel [private].   (* Human-verified out-of-band SAS channel *)
+
+(* --- Secret Payloads --- *)
+free secret_ep1_payload: bitstring [private].   (* Protected by Epoch 1 PQ-PSK *)
+free secret_ep1_control: bitstring [private].   (* Epoch 1 control-plane secret *)
+
+(* --- X25519 Diffie-Hellman Equational Theory --- *)
+const g: G.
+fun exp(G, exponent): G.
+equation forall x: exponent, y: exponent; exp(exp(g, x), y) = exp(exp(g, y), x).
+
+(* --- ML-KEM-768 (IND-CCA2 Post-Quantum KEM) --- *)
+fun kem_pk_of(kem_sk): kem_pk.
+fun kem_enc_ct(kem_pk, kem_coins): kem_ct.
+fun kem_enc_ss(kem_pk, kem_coins): kem_ss.
+reduc forall sk: kem_sk, r: kem_coins;
+  kem_dec(sk, kem_enc_ct(kem_pk_of(sk), r)) = kem_enc_ss(kem_pk_of(sk), r).
+
+(* --- ChaCha20Poly1305 AEAD --- *)
+fun aead_enc(bitstring, bitstring, key): bitstring.
+reduc forall m: bitstring, ad: bitstring, k: key;
+  aead_dec(aead_enc(m, ad, k), ad, k) = m.
+
+(* --- Hash, Commit, HMAC, SAS, and HKDF Dual-PRF --- *)
+fun hash(bitstring): bitstring.
+fun commit(bitstring, nonce): bitstring.
+fun hmac(key, bitstring): bitstring.
+fun hkdf_extract(bitstring, bitstring): key.
+fun hkdf_expand(key, bitstring): key.
+fun sas_derive(nonce, nonce, bitstring): bitstring.
+
+(* --- Type Converters --- *)
+fun g2b(G): bitstring [data, typeConverter].
+fun key2b(key): bitstring [data, typeConverter].
+fun kemss2b(kem_ss): bitstring [data, typeConverter].
+fun kempk2b(kem_pk): bitstring [data, typeConverter].
+fun kemct2b(kem_ct): bitstring [data, typeConverter].
+fun nonce2b(nonce): bitstring [data, typeConverter].
+fun exp2b(exponent): bitstring [data, typeConverter].
+
+(* --- Domain Separation Constants --- *)
+const role_init: bitstring.
+const role_resp: bitstring.
+const lbl_pair_aead: bitstring.
+const lbl_hpke_exp: bitstring.
+const lbl_psk0: bitstring.
+const lbl_chain0: bitstring.
+const lbl_dual_psk: bitstring.
+const lbl_dual_chain: bitstring.
+const lbl_rekey_init: bitstring.
+const lbl_rekey_confirm: bitstring.
+const lbl_traffic_ad: bitstring.
+const lbl_ctrl_ad: bitstring.
+const ep1: bitstring.
+const ep2: bitstring.
+
+(* --- Protocol Events --- *)
+event PairedInit(G, G, bitstring, key).
+event PairedResp(G, G, bitstring, key).
+event RekeyInitStarted(bitstring, nonce).
+event RekeyRespCompleted(bitstring, nonce, key).
+event RekeyInitCompleted(bitstring, nonce, key).
+event QuantumX25519Compromise.
+event Epoch2StateLeaked.
+
+(* ============================================================================
+   Security Queries
+   ============================================================================ *)
+
+(* Q1: HNDL Post-Quantum Secrecy + Forward Secrecy of Epoch 1 VPN data payload.
+   Holds EVEN AFTER Phase 1 leaks all X25519 private exponents AND leaks
+   Epoch 2's derived (psk_2, chain_2). *)
+query attacker(secret_ep1_payload).
+
+(* Q2: HNDL Post-Quantum Secrecy + Forward Secrecy of Epoch 1 control plane. *)
+query attacker(secret_ep1_control).
+
+(* Q3: Pairing + Commit-Reveal SAS Injective Agreement on initial psk_0. *)
+query pkA: G, pkB: G, sas: bitstring, psk0: key;
+  inj-event(PairedResp(pkA, pkB, sas, psk0)) ==> inj-event(PairedInit(pkA, pkB, sas, psk0)).
+
+(* Q4: Live PQ-PSK Pump Injective Rekey Agreement (Anti-Replay & Auth). *)
+query ep: bitstring, n: nonce, psk: key;
+  inj-event(RekeyInitCompleted(ep, n, psk)) ==> inj-event(RekeyRespCompleted(ep, n, psk)).
+
+(* ============================================================================
+   Initiator Process (Peer A)
+   ============================================================================ *)
+let Initiator(skA: exponent, pkB: G) =
+  let pkA: G = exp(g, skA) in
+
+  (* --- Step 1: <=558-byte HPKE Encrypted Pairing Bundle + SAS Commit --- *)
+  new ephA: exponent;
+  let ephPkA: G = exp(g, ephA) in
+  new sasNonceA: nonce;
+  let commitA: bitstring = commit((role_init, g2b(pkA)), sasNonceA) in
+
+  let dhPairA: G = exp(pkB, ephA) in
+  let pairKeyA: key = hkdf_expand(
+    hkdf_extract((g2b(ephPkA), g2b(pkB)), g2b(dhPairA)),
+    (lbl_pair_aead, role_init)
+  ) in
+  let aadA: bitstring = (role_init, g2b(ephPkA), g2b(pkB)) in
+  let bundleCtA: bitstring = aead_enc((g2b(pkA), commitA), aadA, pairKeyA) in
+  let bundleA: bitstring = (role_init, g2b(ephPkA), bundleCtA) in
+  out(c, (role_init, ephPkA, bundleCtA));
+
+  (* Receive Responder's Encrypted Pairing Bundle *)
+  in(c, (=role_resp, ephPkB: G, bundleCtB: bitstring));
+  let bundleB: bitstring = (role_resp, g2b(ephPkB), bundleCtB) in
+  let dhPairB: G = exp(ephPkB, skA) in
+  let pairKeyB: key = hkdf_expand(
+    hkdf_extract((g2b(ephPkB), g2b(pkA)), g2b(dhPairB)),
+    (lbl_pair_aead, role_resp)
+  ) in
+  let aadB: bitstring = (role_resp, g2b(ephPkB), g2b(pkA)) in
+  let (pkB_in_b: bitstring, commitB: bitstring) = aead_dec(bundleCtB, aadB, pairKeyB) in
+  if pkB_in_b = g2b(pkB) then
+
+  (* --- Step 2: Commit-Reveal SAS Exchange --- *)
+  out(c, sasNonceA);
+  in(c, sasNonceB: nonce);
+  if commit((role_resp, g2b(pkB)), sasNonceB) = commitB then
+
+  let transcript: bitstring = hash((g2b(pkA), g2b(pkB), g2b(ephPkA), g2b(ephPkB), bundleA, bundleB)) in
+  let sasA: bitstring = sas_derive(sasNonceA, sasNonceB, transcript) in
+
+  (* Out-of-band human SAS confirmation *)
+  out(oob_sas, sasA);
+  in(oob_sas, sasRespCheck: bitstring);
+  if sasRespCheck = sasA then
+
+  (* --- Step 3: HPKE Exporter -> Initial psk_0 & chain_0 --- *)
+  let dh_ss: G = exp(pkB, skA) in
+  let dh_ee: G = exp(ephPkB, ephA) in
+  let dh_ie_rs: G = exp(pkB, ephA) in
+  let dh_is_re: G = exp(ephPkB, skA) in
+  let prk0: key = hkdf_extract(transcript, (g2b(dh_ss), g2b(dh_ee), g2b(dh_ie_rs), g2b(dh_is_re))) in
+  let exporter0: key = hkdf_expand(prk0, (lbl_hpke_exp, nonce2b(sasNonceA), nonce2b(sasNonceB))) in
+  let psk0: key = hkdf_expand(exporter0, (lbl_psk0, transcript)) in
+  let chain0: key = hkdf_expand(exporter0, (lbl_chain0, transcript)) in
+  event PairedInit(pkA, pkB, sasA, psk0);
+
+  (* --- Step 4: Live Hybrid PQ-PSK Pump (Epoch 1: X25519 + ML-KEM-768) --- *)
+  new n1: nonce;
+  new rxA1: exponent;
+  let rxPkA1: G = exp(g, rxA1) in
+  new kemSk1: kem_sk;
+  let kemPk1: kem_pk = kem_pk_of(kemSk1) in
+  let mac1: bitstring = hmac(chain0, (lbl_rekey_init, ep1, nonce2b(n1), g2b(rxPkA1), kempk2b(kemPk1))) in
+  event RekeyInitStarted(ep1, n1);
+  out(c, (ep1, n1, rxPkA1, kemPk1, mac1));
+
+  in(c, (=ep1, =n1, rn1: nonce, rxPkB1: G, kemCt1: kem_ct, confirm1: bitstring));
+  let ssCl1: G = exp(rxPkB1, rxA1) in
+  let ssPq1: kem_ss = kem_dec(kemSk1, kemCt1) in
+  let ctx1: bitstring = hash((ep1, nonce2b(n1), nonce2b(rn1), g2b(rxPkA1), g2b(rxPkB1), kempk2b(kemPk1), kemct2b(kemCt1))) in
+  let k1_a: key = hkdf_extract(key2b(chain0), kemss2b(ssPq1)) in
+  let k1_b: key = hkdf_extract(key2b(k1_a), g2b(ssCl1)) in
+  let psk1: key = hkdf_expand(k1_b, (lbl_dual_psk, ctx1)) in
+  let chain1: key = hkdf_expand(k1_b, (lbl_dual_chain, ctx1)) in
+  if confirm1 = hmac(chain1, (lbl_rekey_confirm, ep1, nonce2b(n1), nonce2b(rn1), g2b(rxPkA1), g2b(rxPkB1), kempk2b(kemPk1), kemct2b(kemCt1))) then
+  event RekeyInitCompleted(ep1, n1, psk1);
+
+  (* Send protected Epoch 1 VPN data & control payloads *)
+  out(c, aead_enc(secret_ep1_payload, (lbl_traffic_ad, ep1), psk1));
+  out(c, aead_enc(secret_ep1_control, (lbl_ctrl_ad, ep1), psk1));
+
+  (* --- Step 5: Epoch 2 Hybrid PQ-PSK Rekey --- *)
+  new n2: nonce;
+  new rxA2: exponent;
+  let rxPkA2: G = exp(g, rxA2) in
+  new kemSk2: kem_sk;
+  let kemPk2: kem_pk = kem_pk_of(kemSk2) in
+  let mac2: bitstring = hmac(chain1, (lbl_rekey_init, ep2, nonce2b(n2), g2b(rxPkA2), kempk2b(kemPk2))) in
+  event RekeyInitStarted(ep2, n2);
+  out(c, (ep2, n2, rxPkA2, kemPk2, mac2));
+
+  in(c, (=ep2, =n2, rn2: nonce, rxPkB2: G, kemCt2: kem_ct, confirm2: bitstring));
+  let ssCl2: G = exp(rxPkB2, rxA2) in
+  let ssPq2: kem_ss = kem_dec(kemSk2, kemCt2) in
+  let ctx2: bitstring = hash((ep2, nonce2b(n2), nonce2b(rn2), g2b(rxPkA2), g2b(rxPkB2), kempk2b(kemPk2), kemct2b(kemCt2))) in
+  let k2_a: key = hkdf_extract(key2b(chain1), kemss2b(ssPq2)) in
+  let k2_b: key = hkdf_extract(key2b(k2_a), g2b(ssCl2)) in
+  let psk2: key = hkdf_expand(k2_b, (lbl_dual_psk, ctx2)) in
+  let chain2: key = hkdf_expand(k2_b, (lbl_dual_chain, ctx2)) in
+  if confirm2 = hmac(chain2, (lbl_rekey_confirm, ep2, nonce2b(n2), nonce2b(rn2), g2b(rxPkA2), g2b(rxPkB2), kempk2b(kemPk2), kemct2b(kemCt2))) then
+  event RekeyInitCompleted(ep2, n2, psk2);
+
+  (* --- Phase 1: Post-Quantum X25519 Compromise (HNDL) + Epoch 2 Key Leak (FS) --- *)
+  phase 1;
+  event QuantumX25519Compromise;
+  event Epoch2StateLeaked;
+  out(c, (exp2b(skA), exp2b(ephA), exp2b(rxA1), exp2b(rxA2), key2b(psk2), key2b(chain2)));
+  0.
+
+(* ============================================================================
+   Responder Process (Peer B)
+   ============================================================================ *)
+let Responder(skB: exponent, pkA: G) =
+  let pkB: G = exp(g, skB) in
+
+  (* Receive Initiator's Encrypted Pairing Bundle *)
+  in(c, (=role_init, ephPkA: G, bundleCtA: bitstring));
+  let bundleA: bitstring = (role_init, g2b(ephPkA), bundleCtA) in
+  let dhPairA: G = exp(ephPkA, skB) in
+  let pairKeyA: key = hkdf_expand(
+    hkdf_extract((g2b(ephPkA), g2b(pkB)), g2b(dhPairA)),
+    (lbl_pair_aead, role_init)
+  ) in
+  let aadA: bitstring = (role_init, g2b(ephPkA), g2b(pkB)) in
+  let (pkA_in_b: bitstring, commitA: bitstring) = aead_dec(bundleCtA, aadA, pairKeyA) in
+  if pkA_in_b = g2b(pkA) then
+
+  (* Create Responder's Encrypted Pairing Bundle *)
+  new ephB: exponent;
+  let ephPkB: G = exp(g, ephB) in
+  new sasNonceB: nonce;
+  let commitB: bitstring = commit((role_resp, g2b(pkB)), sasNonceB) in
+  let dhPairB: G = exp(pkA, ephB) in
+  let pairKeyB: key = hkdf_expand(
+    hkdf_extract((g2b(ephPkB), g2b(pkA)), g2b(dhPairB)),
+    (lbl_pair_aead, role_resp)
+  ) in
+  let aadB: bitstring = (role_resp, g2b(ephPkB), g2b(pkA)) in
+  let bundleCtB: bitstring = aead_enc((g2b(pkB), commitB), aadB, pairKeyB) in
+  let bundleB: bitstring = (role_resp, g2b(ephPkB), bundleCtB) in
+  out(c, (role_resp, ephPkB, bundleCtB));
+
+  (* Commit-Reveal SAS Verification *)
+  in(c, sasNonceA: nonce);
+  if commit((role_init, g2b(pkA)), sasNonceA) = commitA then
+  out(c, sasNonceB);
+
+  let transcript: bitstring = hash((g2b(pkA), g2b(pkB), g2b(ephPkA), g2b(ephPkB), bundleA, bundleB)) in
+  let sasB: bitstring = sas_derive(sasNonceA, sasNonceB, transcript) in
+
+  in(oob_sas, sasInitCheck: bitstring);
+  if sasInitCheck = sasB then
+  out(oob_sas, sasB);
+
+  (* HPKE Exporter -> Initial psk_0 & chain_0 *)
+  let dh_ss: G = exp(pkA, skB) in
+  let dh_ee: G = exp(ephPkA, ephB) in
+  let dh_ie_rs: G = exp(ephPkA, skB) in
+  let dh_is_re: G = exp(pkA, ephB) in
+  let prk0: key = hkdf_extract(transcript, (g2b(dh_ss), g2b(dh_ee), g2b(dh_ie_rs), g2b(dh_is_re))) in
+  let exporter0: key = hkdf_expand(prk0, (lbl_hpke_exp, nonce2b(sasNonceA), nonce2b(sasNonceB))) in
+  let psk0: key = hkdf_expand(exporter0, (lbl_psk0, transcript)) in
+  let chain0: key = hkdf_expand(exporter0, (lbl_chain0, transcript)) in
+  event PairedResp(pkA, pkB, sasB, psk0);
+
+  (* Epoch 1 Rekey Response *)
+  in(c, (=ep1, n1: nonce, rxPkA1: G, kemPk1: kem_pk, mac1: bitstring));
+  if mac1 = hmac(chain0, (lbl_rekey_init, ep1, nonce2b(n1), g2b(rxPkA1), kempk2b(kemPk1))) then
+  new rn1: nonce;
+  new rxB1: exponent;
+  let rxPkB1: G = exp(g, rxB1) in
+  new coins1: kem_coins;
+  let kemCt1: kem_ct = kem_enc_ct(kemPk1, coins1) in
+  let ssPq1: kem_ss = kem_enc_ss(kemPk1, coins1) in
+  let ssCl1: G = exp(rxPkA1, rxB1) in
+  let ctx1: bitstring = hash((ep1, nonce2b(n1), nonce2b(rn1), g2b(rxPkA1), g2b(rxPkB1), kempk2b(kemPk1), kemct2b(kemCt1))) in
+  let k1_a: key = hkdf_extract(key2b(chain0), kemss2b(ssPq1)) in
+  let k1_b: key = hkdf_extract(key2b(k1_a), g2b(ssCl1)) in
+  let psk1: key = hkdf_expand(k1_b, (lbl_dual_psk, ctx1)) in
+  let chain1: key = hkdf_expand(k1_b, (lbl_dual_chain, ctx1)) in
+  let confirm1: bitstring = hmac(chain1, (lbl_rekey_confirm, ep1, nonce2b(n1), nonce2b(rn1), g2b(rxPkA1), g2b(rxPkB1), kempk2b(kemPk1), kemct2b(kemCt1))) in
+  event RekeyRespCompleted(ep1, n1, psk1);
+  out(c, (ep1, n1, rn1, rxPkB1, kemCt1, confirm1));
+
+  (* Epoch 2 Rekey Response *)
+  in(c, (=ep2, n2: nonce, rxPkA2: G, kemPk2: kem_pk, mac2: bitstring));
+  if mac2 = hmac(chain1, (lbl_rekey_init, ep2, nonce2b(n2), g2b(rxPkA2), kempk2b(kemPk2))) then
+  new rn2: nonce;
+  new rxB2: exponent;
+  let rxPkB2: G = exp(g, rxB2) in
+  new coins2: kem_coins;
+  let kemCt2: kem_ct = kem_enc_ct(kemPk2, coins2) in
+  let ssPq2: kem_ss = kem_enc_ss(kemPk2, coins2) in
+  let ssCl2: G = exp(rxPkA2, rxB2) in
+  let ctx2: bitstring = hash((ep2, nonce2b(n2), nonce2b(rn2), g2b(rxPkA2), g2b(rxPkB2), kempk2b(kemPk2), kemct2b(kemCt2))) in
+  let k2_a: key = hkdf_extract(key2b(chain1), kemss2b(ssPq2)) in
+  let k2_b: key = hkdf_extract(key2b(k2_a), g2b(ssCl2)) in
+  let psk2: key = hkdf_expand(k2_b, (lbl_dual_psk, ctx2)) in
+  let chain2: key = hkdf_expand(k2_b, (lbl_dual_chain, ctx2)) in
+  let confirm2: bitstring = hmac(chain2, (lbl_rekey_confirm, ep2, nonce2b(n2), nonce2b(rn2), g2b(rxPkA2), g2b(rxPkB2), kempk2b(kemPk2), kemct2b(kemCt2))) in
+  event RekeyRespCompleted(ep2, n2, psk2);
+  out(c, (ep2, n2, rn2, rxPkB2, kemCt2, confirm2));
+
+  (* Phase 1: Responder's X25519 exponents also compromised by CRQC *)
+  phase 1;
+  out(c, (exp2b(skB), exp2b(ephB), exp2b(rxB1), exp2b(rxB2)));
+  0.
+
+(* ============================================================================
+   Main System Process
+   ============================================================================ *)
+process
+  new skA: exponent;
+  new skB: exponent;
+  let pkA: G = exp(g, skA) in
+  let pkB: G = exp(g, skB) in
+  out(c, (pkA, pkB));
+  ( (!Initiator(skA, pkB)) | (!Responder(skB, pkA)) )

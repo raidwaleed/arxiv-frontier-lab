@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test-and-benchmark:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.11", "3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install runtime dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install numpy scipy cryptography
+
+      - name: Run unified unittest suite (all 6 labs)
+        run: python3 run_all_tests.py
+
+      - name: Run unified cross-paper demo suite
+        run: python3 run_all_demos.py
+
+      - name: Smoke-test Phase 2 harnesses & verification scripts
+        run: |
+          python3 01_receipts_ledger/mcp_server.py --version
+          python3 03_visual_kv_evictor/ablation_question_first.py --dry-run --model-family all
+          python3 05_pqp2p_vpn/udp_harness.py
+          bash 05_pqp2p_vpn/verify_proverif.sh --symbolic-only

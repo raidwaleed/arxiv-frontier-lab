@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "receipts-ledger": {
+      "command": "receipts-mcp",
+      "args": [
+        "--storage",
+        "~/.receipts-mcp/ledger.sqlite"
+      ],
+      "env": {}
+    }
+  }
+}
