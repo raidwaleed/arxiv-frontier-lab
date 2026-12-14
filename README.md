@@ -1,8 +1,13 @@
 # arXiv Frontier Lab
 
-Six self-contained, Python 3.9+ reference implementations, novel extensions, adversarial stress-tests, installable daily-driver packages, live test harnesses, and upstream PR/audit packets built from frontier December 2026 arXiv papers spanning LLM belief revision, RL reasoning auditing, VLM KV-cache dynamics, sub-linear multipole attention, post-quantum P2P VPNs, and parallel Bayesian optimization.
+Six self-contained, Python 3.9+ reference implementations, novel extensions, adversarial stress-tests, installable packages, live test harnesses, and upstream PR/audit packets built from frontier December 2026 arXiv papers spanning LLM belief revision, RL reasoning auditing, VLM KV-cache dynamics, sub-linear multipole attention, post-quantum P2P VPNs, and parallel Bayesian optimization.
 
 All 6 labs run natively with **zero GPU / PyTorch / scikit-learn dependencies** (`numpy`, `scipy`, `cryptography`, and Python stdlib only), pass **137/137 `unittest` tests** across CI matrix Python 3.9 / 3.11 / 3.12, and execute their full cross-paper benchmark suite in **~4.8 seconds**.
+
+> **Scope and caveats.** These are research reference implementations, not production software.
+> - **Results are from simulators and synthetic benchmarks**, not from the papers' real models or datasets. For example, the VLM lab uses a 6-layer NumPy simulator, and the SCAR numbers come from generated test sets. The figures below show that each implementation behaves as described. They are not independent reproductions of the papers' headline results.
+> - **"Proof" in this repository means an informal argument or a symbolic check**, not a machine-checked proof, unless a file says otherwise.
+> - **Do not use `05_pqp2p_vpn` to protect real traffic.** Its ML-KEM-768 is a hand-written NumPy implementation that has not been audited or checked against side channels. Use an audited library for anything real.
 
 ---
 
@@ -21,7 +26,7 @@ All 6 labs run natively with **zero GPU / PyTorch / scikit-learn dependencies** 
 
 ## Phase 2 Deliverables: Packages, Live Harnesses & Upstream Packets
 
-### Installable Daily-Driver Packages (Live on PyPI, SPDX `MIT`)
+### Installable Packages (Live on PyPI, SPDX `MIT`)
 - **[`receipts-ledger-mcp==0.2.0`](https://pypi.org/project/receipts-ledger-mcp/)** (`pip install receipts-ledger-mcp` | import `receipts_mcp` | CLI `receipts-mcp`) — Zero-dependency MCP JSON-RPC 2.0 server with persistent atomic JSON & SQLite `--storage <path>` backend ([`01_receipts_ledger/pyproject.toml`](./01_receipts_ledger/pyproject.toml), [`mcp_config.example.json`](./01_receipts_ledger/mcp_config.example.json)).
 - **[`scar-audit==0.2.0`](https://pypi.org/project/scar-audit/)** (`pip install scar-audit` | import `scar_audit` | CLI `scar-audit`) — Zero-new-dep live OpenAI / vLLM / Ollama `/v1/chat/completions` RL contamination auditor with automatic `blackbox+g` degradation and JSON/Markdown reporting ([`02_scar_rl_auditor/pyproject.toml`](./02_scar_rl_auditor/pyproject.toml), [`live_auditor.py`](./02_scar_rl_auditor/live_auditor.py)).
 - **[`bol-opt==0.2.0`](https://pypi.org/project/bol-opt/)** (`pip install bol-opt` | import `bol_opt` | CLI `bol-opt`) — Clean Ask/Tell `BOLOptimizer` (`vanilla` / `adapt` / `div` / `adapt_div`) + CSV/JSON batch recommendation CLI ([`06_bol_optimizer/pyproject.toml`](./06_bol_optimizer/pyproject.toml), [`api.py`](./06_bol_optimizer/api.py), [`cli.py`](./06_bol_optimizer/cli.py)).
