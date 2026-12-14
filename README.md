@@ -21,10 +21,14 @@ All 6 labs run natively with **zero GPU / PyTorch / scikit-learn dependencies** 
 
 ## Phase 2 Deliverables: Packages, Live Harnesses & Upstream Packets
 
-### Installable Daily-Driver Packages (Namespaced PyPI Wheels, SPDX `MIT`)
-- **`receipts-mcp`** (package `receipts_mcp`, [`01_receipts_ledger/pyproject.toml`](./01_receipts_ledger/pyproject.toml), [`mcp_config.example.json`](./01_receipts_ledger/mcp_config.example.json)) — Zero-dependency MCP JSON-RPC 2.0 server with persistent atomic JSON & SQLite `--storage <path>` backend (`pip install -e ./01_receipts_ledger`; `receipts-mcp = receipts_mcp.mcp_server:main`).
-- **`scar-audit`** (package `scar_audit`, [`02_scar_rl_auditor/pyproject.toml`](./02_scar_rl_auditor/pyproject.toml), [`live_auditor.py`](./02_scar_rl_auditor/live_auditor.py)) — Zero-new-dep live OpenAI / vLLM / Ollama `/v1/chat/completions` RL contamination auditor with automatic `blackbox+g` degradation and JSON/Markdown reporting (`pip install -e ./02_scar_rl_auditor`; `scar-audit = scar_audit.live_auditor:scar_audit_entrypoint`).
-- **`bol-opt`** (package `bol_opt`, [`06_bol_optimizer/pyproject.toml`](./06_bol_optimizer/pyproject.toml), [`api.py`](./06_bol_optimizer/api.py), [`cli.py`](./06_bol_optimizer/cli.py)) — Clean Ask/Tell `BOLOptimizer` (`vanilla` / `adapt` / `div` / `adapt_div`) + CSV/JSON batch recommendation CLI (`pip install -e ./06_bol_optimizer`; `bol-opt = bol_opt.cli:main`).
+### Installable Daily-Driver Packages (Live on PyPI, SPDX `MIT`)
+- **[`receipts-ledger-mcp==0.2.0`](https://pypi.org/project/receipts-ledger-mcp/)** (`pip install receipts-ledger-mcp` | import `receipts_mcp` | CLI `receipts-mcp`) — Zero-dependency MCP JSON-RPC 2.0 server with persistent atomic JSON & SQLite `--storage <path>` backend ([`01_receipts_ledger/pyproject.toml`](./01_receipts_ledger/pyproject.toml), [`mcp_config.example.json`](./01_receipts_ledger/mcp_config.example.json)).
+- **[`scar-audit==0.2.0`](https://pypi.org/project/scar-audit/)** (`pip install scar-audit` | import `scar_audit` | CLI `scar-audit`) — Zero-new-dep live OpenAI / vLLM / Ollama `/v1/chat/completions` RL contamination auditor with automatic `blackbox+g` degradation and JSON/Markdown reporting ([`02_scar_rl_auditor/pyproject.toml`](./02_scar_rl_auditor/pyproject.toml), [`live_auditor.py`](./02_scar_rl_auditor/live_auditor.py)).
+- **[`bol-opt==0.2.0`](https://pypi.org/project/bol-opt/)** (`pip install bol-opt` | import `bol_opt` | CLI `bol-opt`) — Clean Ask/Tell `BOLOptimizer` (`vanilla` / `adapt` / `div` / `adapt_div`) + CSV/JSON batch recommendation CLI ([`06_bol_optimizer/pyproject.toml`](./06_bol_optimizer/pyproject.toml), [`api.py`](./06_bol_optimizer/api.py), [`cli.py`](./06_bol_optimizer/cli.py)).
+
+```bash
+pip install receipts-ledger-mcp scar-audit bol-opt
+```
 
 ### Live Harnesses & Verification Scripts
 - **Live OpenAI-Compatible Endpoint Auditor**: [`02_scar_rl_auditor/live_auditor.py`](./02_scar_rl_auditor/live_auditor.py) — Samples rollouts via stdlib `urllib.request` (`--base-url`, `--model`, `--api-key-env`, `--rollouts`).

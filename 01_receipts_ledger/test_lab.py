@@ -721,7 +721,7 @@ class TestMCPPersistenceAndSubprocess(unittest.TestCase):
     def test_pyproject_and_mcp_config_example_valid(self) -> None:
         lab_dir = Path(__file__).resolve().parent
         pyproject_text = (lab_dir / "pyproject.toml").read_text(encoding="utf-8")
-        self.assertIn('name = "receipts-mcp"', pyproject_text)
+        self.assertIn('name = "receipts-ledger-mcp"', pyproject_text)
         self.assertIn('license = "MIT"', pyproject_text)
         self.assertNotIn("license = {", pyproject_text)
         self.assertIn('packages = ["receipts_mcp"]', pyproject_text)
