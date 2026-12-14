@@ -28,7 +28,7 @@ jobs:
           python3 -m pip install --upgrade pip
           python3 -m pip install numpy scipy cryptography pillow
 
-      - name: Run unified unittest suite (all 10 labs + papers/)
+      - name: Run unified unittest suite (all 10 labs + papers/ + runpod/)
         run: python3 run_all_tests.py
 
       - name: Run unified cross-paper demo suite & regenerate figures
@@ -42,3 +42,5 @@ jobs:
           bash 05_pqp2p_vpn/verify_proverif.sh --symbolic-only
           PYTHONPATH=08_tame_mcp_guard python3 -m tame_mcp_guard --version
           PYTHONPATH=10_quantum_reality_checker python3 -m quantum_audit.cli --catalog --json >/dev/null
+          bash -n runpod/run_all_on_runpod.sh
+          python3 runpod/launch_runpod_api.py --dry-run >/dev/null

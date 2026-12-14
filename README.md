@@ -1,8 +1,8 @@
 # arXiv Frontier Lab
 
-Ten self-contained, Python 3.9+ reference implementations, novel extensions, adversarial stress-tests, five PyPI-ready packages, live harnesses, an interactive web calculator, upstream PR/audit packets, and two Overleaf/arXiv-compilable LaTeX workshop papers built from frontier December 2026 arXiv papers.
+Ten self-contained, Python 3.9+ reference implementations, novel extensions, adversarial stress-tests, five PyPI-ready packages, live harnesses, an interactive web calculator, upstream PR/audit packets, two Overleaf/arXiv-compilable LaTeX workshop papers, and a turnkey RunPod real-GPU validation kit built from frontier December 2026 arXiv papers.
 
-All 10 labs and the `papers/` verification suite run natively with **zero GPU / PyTorch / scikit-learn / matplotlib dependencies** (`numpy`, `scipy`, `cryptography`, `Pillow`, and Python stdlib only), pass **227/227 `unittest` tests** in **~14.9 seconds** across CI matrix Python 3.9 / 3.11 / 3.12, and execute all 10 cross-paper benchmarks plus vector/PGFPlots/PNG figure regeneration in **~8.3 seconds**.
+All 10 labs, `papers/`, and `runpod/` (`--dry-run` / patch checks) run natively with **zero GPU / PyTorch / scikit-learn / matplotlib dependencies** (`numpy`, `scipy`, `cryptography`, `Pillow`, and Python stdlib only), pass **239/239 `unittest` tests** across CI matrix Python 3.9 / 3.11 / 3.12, and execute all 10 cross-paper benchmarks plus vector/PGFPlots/PNG figure regeneration in **~8.3 seconds**.
 
 > **Scope and caveats.** These are research reference implementations, not production software.
 > - **Results are from simulators and synthetic benchmarks**, not from the papers' real models or datasets. For example, the VLM lab uses a 6-layer NumPy simulator, and the SCAR numbers come from generated test sets. The figures below show that each implementation behaves as described. They are not independent reproductions of the papers' headline results.
@@ -26,6 +26,7 @@ All 10 labs and the `papers/` verification suite run natively with **zero GPU / 
 | [`09_jump_kl_profiler`](./09_jump_kl_profiler/) | [arXiv:2612.18355](https://arxiv.org/abs/2612.18355) — *Not How Much, but Where* | Model-agnostic 1D/2D jump-process profiler (`s_t`, `s_t^±`, `A(t)`, `ρ_t^±`, `g_t`, `G(t)`), exact `d/dt D_KL = -A(t)G(t)` (Eq. 1) across 4 families (DDPM, RF, DTM, GM) on 2D Trp-cage Ramachandran grid | **`EffectivenessScheduler`** allocating fixed low-NFE budgets (`K=8,12,16`) via Pinsker-geodesic convergence power `W(t) = A(t)·max(G(t),0)` on particle Euler/Heun ODE & Reverse SDE | Eq. 20 conservation err **`1.19e-15`**, Eq. 1 `|dKL/dt+AG|` **`7.11e-15`**, GM pure-jump saturates **`0.9999× TV`**; `EffectivenessScheduler` KL wins **27/27 vs Uniform**, **21/27 vs Activity `A(t)`** (up to **-85.1% KL**, **2.00× NFE savings**) | 20/20 |
 | [`10_quantum_reality_checker`](./10_quantum_reality_checker/) | [arXiv:2612.18831](https://arxiv.org/abs/2612.18831) — *Quantum Linear Solvers Criterion* | Exact Two-Stage Admissibility Criterion: Eq. (7) sampling vs coherent readout floors, Stage 1 Eq. (8) exponent gate (non-QRAM `g_G ≥ 0.5`), Stage 2 Eq. (9) crossover & break-even price `r*` vs `r_ideal=1`, `r_work=1.4e8`, `r_time=3.4e13` | Preloaded 5-paper benchmark audit catalog + custom claim auditor CLI (`quantum-audit`) + standalone zero-CDN dark-mode interactive **Web Calculator (`web_calculator.html`)** | **5/5 paper verdicts matched** (AC Power Flow `FAIL_ASYMPTOTIC`, 1D Elastic `FAIL`, Oscillators `PASS`, 3D Poisson `PASS`, FeMoco 76-orb `PRICE_DECIDED` `r*=1.00e10`; 404-orb exascale requires `g_cl > 7.37–7.87`); zero-dep `55.2 KB` HTML calculator | 22/22 |
 | [`papers/`](./papers/) | Workshop Drafts (*Lab 04 & Lab 06*) | Two Overleaf/arXiv-compilable 4-page 2-column LaTeX workshop papers (`main.tex` + `references.bib`) + programmatic vector SVG, native PGFPlots `.tex`, and high-res PIL PNG generator (`generate_figures.py`) | Automated **zero-hallucinated-metrics verifier** (`test_papers.py`) cross-checking every LaTeX table cell, BibTeX key, and PGFPlots coordinate directly against `benchmark_results.json` | **13/13 tests PASS**; 13 generated artifacts (4 SVGs, 4 PGFPlots `.tex`, 4 high-res PNGs, `supplemental_metrics.json`); 100% citation/ref resolution & exact metric parity | 13/13 |
+| [`runpod/`](./runpod/) | Real-GPU Validation Kit (*Labs 03, 04, 06*) | Turnkey RunPod RTX 4090 / A100 validation scripts (`Qwen2.5-7B`, `Qwen2.5-VL-3B/7B`, UCI/MoleculeNet ESOL datasets), zero-dep REST v2 `launch_runpod_api.py` (with guaranteed `finally:` pod termination), and `run_all_on_runpod.sh` | Two `git apply --check`-verified unified patches against the real upstream `treecode-attention` (Triton outlier guard) & `looking-without-seeing` (Question-First knockout) repos | **12/12 tests PASS**; both upstream patches verified clean + `py_compile` OK; `--dry-run` verified across all 4 CLI scripts; `bash -n` exit 0 | 12/12 |
 
 ---
 
@@ -53,6 +54,9 @@ pip install receipts-ledger-mcp scar-audit bol-opt
   - [`papers/04_treecode_decoy_guard/main.tex`](./papers/04_treecode_decoy_guard/main.tex) — *Mind the Outlier Leaf: Adversarial Decoy-Cluster Mean Dilution and 4-Bit P2P Compression in Multipole Treecode Attention*.
   - [`papers/06_bol_adapt_div/main.tex`](./papers/06_bol_adapt_div/main.tex) — *Self-Calibrated and Antithetic Weight-Space Batch Bayesian Optimization*.
   - Regenerate all 4 SVG + 4 PGFPlots `.tex` + 4 PNG figures directly from `benchmark_results.json` via `python3 papers/generate_figures.py`.
+- **Turnkey RunPod Real-GPU Validation Kit** ([`runpod/README.md`](./runpod/README.md)):
+  - [`runpod/patches/treecode_outlier_guard.patch`](./runpod/patches/treecode_outlier_guard.patch) & [`runpod/patches/looking_without_seeing_question_first.patch`](./runpod/patches/looking_without_seeing_question_first.patch) — Clean unified patches verified via `git apply --check` against the real upstream repos.
+  - [`runpod/01_validate_treecode_gpu.py`](./runpod/01_validate_treecode_gpu.py) (`Qwen2.5-7B`), [`runpod/02_validate_question_first_vlm.py`](./runpod/02_validate_question_first_vlm.py) (`Qwen2.5-VL-3B/7B`), [`runpod/03_validate_bol_real_datasets.py`](./runpod/03_validate_bol_real_datasets.py) (ESOL / UCI Concrete / NASA Airfoil), [`runpod/launch_runpod_api.py`](./runpod/launch_runpod_api.py) (RunPod REST v2 launcher with guaranteed `finally:` pod termination), and [`runpod/run_all_on_runpod.sh`](./runpod/run_all_on_runpod.sh).
 - **Live Harnesses & Upstream Contribution Packets**:
   - [`02_scar_rl_auditor/live_auditor.py`](./02_scar_rl_auditor/live_auditor.py) — Live `/v1/chat/completions` RL contamination auditor.
   - [`03_visual_kv_evictor/ablation_question_first.py`](./03_visual_kv_evictor/ablation_question_first.py) & [`UPSTREAM_NOTE_QUESTION_FIRST.md`](./03_visual_kv_evictor/UPSTREAM_NOTE_QUESTION_FIRST.md) — HF Qwen2.5-VL / InternVL3 / LLaVA ablation + formal causal-mask proof.
@@ -67,11 +71,11 @@ pip install receipts-ledger-mcp scar-audit bol-opt
 - **Python**: 3.9.6+ (`from __future__ import annotations` throughout; CI tested on Python 3.9, 3.11, 3.12 via [`.github/workflows/ci.yml`](./.github/workflows/ci.yml))
 - **Dependencies**: `numpy`, `scipy`, `cryptography`, `Pillow`, and Python standard library
 
-### Run All Unit Tests (227 tests across 10 labs + `papers/`)
+### Run All Unit Tests (239 tests across 10 labs + `papers/` + `runpod/`)
 ```bash
 python3 run_all_tests.py
 ```
-Optional flags: `-v` / `--verbose` for per-test output; `--lab <substring>` to filter (e.g., `python3 run_all_tests.py --lab 08` or `--lab papers`).
+Optional flags: `-v` / `--verbose` for per-test output; `--lab <substring>` to filter (e.g., `python3 run_all_tests.py --lab 08`, `--lab papers`, or `--lab runpod`).
 
 ### Run All 10 Demos, Refresh `benchmark_results.json` & Regenerate Paper Figures
 ```bash

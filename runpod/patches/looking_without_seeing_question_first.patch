@@ -1,0 +1,370 @@
+diff --git a/experiments/question_first_knockout.py b/experiments/question_first_knockout.py
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/experiments/question_first_knockout.py
+@@ -0,0 +1,364 @@
++r"""Question-First ([Q, I, G]) vs Image-First ([I, Q, G]) knockout ablation.
++
++Tests the untested Discussion hypothesis from Looking Without Seeing (arXiv:2612.18988):
++    "A question-first order would let image tokens condition on the question...
++     we have not tested it."
++
++Under causal self-attention in decoder-only VLMs:
++  - Image-First [I, Q, G]: question tokens follow the image (q > v), so mid-depth
++    layers freeze visual evidence into (K_Q, V_Q) during prefill (V->Q > 0).
++    Post-prefill image-KV eviction (gen_ko) therefore preserves most QA accuracy.
++  - Question-First [Q, I, G]: every question token precedes every image token (q < v),
++    so causal masking forces V->Q == 0 identically. Visual conditioning moves exclusively
++    into (K_I, V_I): Full-KV accuracy remains intact, whereas post-prefill image-KV
++    eviction (gen_ko) severs visual information, collapses QA accuracy toward chance,
++    and spikes decode entropy.
++
++Conditions per item, evaluated under BOTH image_first ([I, Q, G]) and question_first ([Q, I, G]):
++    base                normal sighted greedy generation (Full KV)
++    gen_ko              generation-blinding / static post-prefill image-KV eviction
++    guard_evict         QuestionFirstGuard-protected eviction (skips eviction when [Q, I, G])
++    adaptive_rehydrate  entropy-onset re-hydration: starts blinded at step 1, checks
++                        Delta_H against sighted baseline, and restores image keys on spike
++
++Output:
++    <out>/question_first.jsonl  one resume-safe JSON record per item
++    <out>/summary.json          aggregated accuracy, V->Q mass, Delta_H, and KV savings
++
++Example:
++    python experiments/question_first_knockout.py \
++        --model Qwen/Qwen2.5-VL-3B-Instruct --dataset mmstar \
++        --n 100 --max-new 256 --out results/qf_qwen25_3b_mmstar
++"""
++from __future__ import annotations
++
++import argparse
++import json
++import os
++import sys
++import time
++from typing import Any, Dict, List, Optional
++
++import torch
++import torch.nn.functional as F
++
++sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
++from fusion_knockout import KnockoutController
++import data as D
++import runner as R
++
++BIG = 10 ** 9
++
++
++def step_entropies(scores) -> List[float]:
++    """Per-step predictive entropy in nats with 0 * (-inf) = 0 guard."""
++    out: List[float] = []
++    for s in scores:
++        logp = F.log_softmax(s[0].float(), dim=-1)
++        p = logp.exp()
++        term = torch.where(p > 0, p * logp, torch.zeros_like(p))
++        out.append(round(float(-term.sum()), 4))
++    return out
++
++
++def build_ordered_inputs(
++    processor,
++    image,
++    question: str,
++    device: str,
++    dtype=torch.float16,
++    question_first: bool = False,
++    instruction: Optional[str] = R.COT_INSTRUCTION,
++):
++    """Build chat-templated VLM inputs in either [I, Q, G] or [Q, I, G] order."""
++    image = image.convert("RGB")
++    if max(image.size) > R.MAX_IMAGE_SIDE:
++        scale = R.MAX_IMAGE_SIDE / max(image.size)
++        image = image.resize((max(1, int(image.width * scale)), max(1, int(image.height * scale))))
++    text = question if instruction is None else question + "\n" + instruction
++    if question_first:
++        content = [{"type": "text", "text": text}, {"type": "image"}]
++    else:
++        content = [{"type": "image"}, {"type": "text", "text": text}]
++    conv = [{"role": "user", "content": content}]
++    prompt = processor.apply_chat_template(conv, add_generation_prompt=True)
++    inputs = processor(images=image, text=prompt, return_tensors="pt").to(device)
++    inputs["input_ids"] = inputs["input_ids"].long()
++    if "pixel_values" in inputs:
++        inputs["pixel_values"] = inputs["pixel_values"].to(dtype)
++    return inputs
++
++
++def detect_question_first(
++    input_ids: torch.Tensor,
++    image_token_id: int,
++    min_trailing_question_tokens: int = 8,
++) -> Dict[str, Any]:
++    """QuestionFirstGuard: zero-overhead prefill layout check on visual token positions."""
++    ids = input_ids[0]
++    seq_len = int(ids.shape[0])
++    vis_pos = (ids == image_token_id).nonzero(as_tuple=True)[0]
++    if vis_pos.numel() == 0:
++        return {
++            "seq_len": seq_len,
++            "num_image_tokens": 0,
++            "leading_text_tokens": seq_len,
++            "trailing_text_tokens": 0,
++            "image_fraction": 0.0,
++            "is_question_first": False,
++        }
++    first_vis = int(vis_pos.min().item())
++    last_vis = int(vis_pos.max().item())
++    num_vis = int(vis_pos.numel())
++    leading_text = first_vis
++    trailing_text = max(0, seq_len - 1 - last_vis)
++    is_qf = (leading_text > trailing_text) and (trailing_text < min_trailing_question_tokens)
++    return {
++        "seq_len": seq_len,
++        "num_image_tokens": num_vis,
++        "leading_text_tokens": leading_text,
++        "trailing_text_tokens": trailing_text,
++        "image_fraction": round(float(num_vis) / float(max(seq_len, 1)), 4),
++        "is_question_first": bool(is_qf),
++    }
++
++
++@torch.no_grad()
++def measure_prefill_v2q_attention(
++    model,
++    inputs: Dict[str, Any],
++    vis_pos: torch.Tensor,
++    question_first: bool,
++) -> float:
++    """Measure mean mid-depth V->Q attention mass from question tokens onto image keys."""
++    if vis_pos.numel() == 0:
++        return 0.0
++    seq_len = int(inputs["input_ids"].shape[1])
++    first_vis = int(vis_pos.min().item())
++    last_vis = int(vis_pos.max().item())
++    if question_first:
++        q_idx = torch.arange(0, first_vis, device=vis_pos.device)
++    else:
++        q_idx = torch.arange(last_vis + 1, seq_len, device=vis_pos.device)
++    if q_idx.numel() == 0:
++        return 0.0
++
++    out = model(**inputs, use_cache=False, output_attentions=True)
++    attns = out.attentions
++    if not attns:
++        return 0.0
++    n_layers = len(attns)
++    mid_lo = n_layers // 3
++    mid_hi = max(mid_lo + 1, (2 * n_layers) // 3)
++    vp = vis_pos.to(attns[0].device)
++    qp = q_idx.to(attns[0].device)
++    masses: List[float] = []
++    for layer_idx in range(mid_lo, mid_hi):
++        attn = attns[layer_idx][0].float()  # [H, S, S]
++        # Sum over image keys, average over heads and question positions
++        v2q = attn[:, qp, :][:, :, vp].sum(dim=-1).mean().item()
++        masses.append(float(v2q))
++    return round(float(sum(masses) / max(len(masses), 1)), 6)
++
++
++@torch.no_grad()
++def run_scored_generation(model, processor, inputs, max_new: int) -> Dict[str, Any]:
++    """Greedy generation returning extracted answer letter + per-step entropies."""
++    tok = processor.tokenizer
++    prompt_len = int(inputs["input_ids"].shape[1])
++    out = model.generate(
++        **inputs,
++        max_new_tokens=max_new,
++        do_sample=False,
++        return_dict_in_generate=True,
++        output_scores=True,
++        **R.GEN_KWARGS,
++    )
++    full_ids = out.sequences[0]
++    ents = step_entropies(out.scores)
++    text = tok.decode(full_ids[prompt_len:], skip_special_tokens=True)
++    truncated = int(full_ids.shape[0] - prompt_len) >= max_new
++    ans_pos, letter = R.find_answer_letter_pos(tok, full_ids, prompt_len)
++    forced = False
++    if letter is None:
++        force_ids = tok(R.FORCE_STR, return_tensors="pt", add_special_tokens=False)[
++            "input_ids"
++        ].to(full_ids.device)
++        cat = torch.cat([full_ids.unsqueeze(0), force_ids], dim=1)
++        extra = R.vision_kwargs(inputs, cat.shape[1])
++        out2 = model.generate(
++            input_ids=cat,
++            attention_mask=torch.ones_like(cat),
++            **extra,
++            max_new_tokens=4,
++            do_sample=False,
++            **R.GEN_KWARGS,
++        )
++        full_ids = out2[0]
++        ans_pos, letter = R.find_answer_letter_pos(tok, full_ids, prompt_len)
++        forced = True
++    mean_ent = round(float(sum(ents) / max(len(ents), 1)), 4) if ents else 0.0
++    first_ent = ents[0] if ents else 0.0
++    return {
++        "text": text,
++        "letter": letter,
++        "forced": forced,
++        "truncated": truncated,
++        "gen_len": int(full_ids.shape[0] - prompt_len),
++        "mean_entropy": mean_ent,
++        "first_step_entropy": first_ent,
++    }
++
++
++def _aggregate(records: List[Dict[str, Any]]) -> Dict[str, Any]:
++    valid = [r for r in records if "error" not in r]
++    summary: Dict[str, Any] = {"n_total": len(records), "n_valid": len(valid)}
++    for order in ("image_first", "question_first"):
++        sub = [r[order] for r in valid if order in r]
++        if not sub:
++            continue
++        order_sum: Dict[str, Any] = {
++            "mean_v2q_attn": round(
++                sum(x["v2q_attn"] for x in sub) / len(sub), 6
++            ),
++            "question_first_guard_rate": round(
++                sum(1 for x in sub if x["layout"]["is_question_first"]) / len(sub), 4
++            ),
++        }
++        base_h = sum(x["base"]["mean_entropy"] for x in sub) / len(sub)
++        for cond in ("base", "gen_ko", "guard_evict", "adaptive_rehydrate"):
++            c_rows = [x[cond] for x in sub]
++            acc = sum(1 for c in c_rows if c["correct"]) / len(c_rows)
++            h_mean = sum(c["mean_entropy"] for c in c_rows) / len(c_rows)
++            kv_save = sum(c["kv_savings_pct"] for c in c_rows) / len(c_rows)
++            order_sum[cond] = {
++                "accuracy": round(acc, 4),
++                "mean_entropy_nats": round(h_mean, 4),
++                "delta_h_nats": round(h_mean - base_h, 4),
++                "kv_savings_pct": round(kv_save, 2),
++            }
++        summary[order] = order_sum
++    return summary
++
++
++def main() -> None:
++    ap = argparse.ArgumentParser(description="Question-First vs Image-First knockout ablation.")
++    ap.add_argument("--model", default="Qwen/Qwen2.5-VL-3B-Instruct")
++    ap.add_argument("--dataset", default="mmstar", choices=list(D.LOADERS))
++    ap.add_argument("--n", type=int, default=100)
++    ap.add_argument("--max-new", type=int, default=256)
++    ap.add_argument("--seed", type=int, default=0)
++    ap.add_argument("--device", default="cuda:0")
++    ap.add_argument("--out", required=True)
++    ap.add_argument("--delta-h-thresh", type=float, default=0.35)
++    ap.add_argument("--rel-delta-thresh", type=float, default=0.35)
++    args = ap.parse_args()
++    os.makedirs(args.out, exist_ok=True)
++
++    data_iter = D.load(args.dataset, seed=args.seed)
++    model, processor, image_token_id = R.load_model(args.model, args.device)
++    ko = KnockoutController(model)
++    dtype = next(model.parameters()).dtype
++    all_layers = list(range(ko.n_layers))
++
++    out_path = os.path.join(args.out, "question_first.jsonl")
++    done = set()
++    existing_records: List[Dict[str, Any]] = []
++    if os.path.exists(out_path):
++        with open(out_path, encoding="utf-8") as fin:
++            for line in fin:
++                try:
++                    rec = json.loads(line)
++                    done.add(rec["index"])
++                    existing_records.append(rec)
++                except Exception:
++                    pass
++
++    fout = open(out_path, "a", encoding="utf-8")
++    t0 = time.time()
++    for i in range(args.n):
++        ex = next(data_iter, None)
++        if ex is None:
++            break
++        if ex["index"] in done:
++            continue
++        rec: Dict[str, Any] = {
++            "index": ex["index"],
++            "gt": ex["answer"],
++            "category": ex.get("category", ""),
++        }
++        try:
++            for order_name, q_first in (("image_first", False), ("question_first", True)):
++                inputs = build_ordered_inputs(
++                    processor, ex["image"], ex["question"], args.device, dtype,
++                    question_first=q_first,
++                )
++                prompt_len = int(inputs["input_ids"].shape[1])
++                vis_pos = (inputs["input_ids"][0] == image_token_id).nonzero(as_tuple=True)[0]
++                vp = vis_pos.to(args.device)
++                layout = detect_question_first(inputs["input_ids"], image_token_id)
++                img_pct = round(100.0 * layout["image_fraction"], 2)
++
++                ko.clear()
++                v2q = measure_prefill_v2q_attention(model, inputs, vis_pos, question_first=q_first)
++
++                # 1. Full KV (sighted baseline)
++                g_base = run_scored_generation(model, processor, inputs, args.max_new)
++                g_base["correct"] = g_base["letter"] == ex["answer"]
++                g_base["kv_savings_pct"] = 0.0
++
++                # 2. Static post-prefill image-KV eviction (generation-blinding)
++                ko.set(all_layers, prompt_len, BIG, vp)
++                try:
++                    g_ko = run_scored_generation(model, processor, inputs, args.max_new)
++                finally:
++                    ko.clear()
++                g_ko["correct"] = g_ko["letter"] == ex["answer"]
++                g_ko["kv_savings_pct"] = img_pct
++
++                # 3. QuestionFirstGuard-protected eviction
++                if layout["is_question_first"]:
++                    g_guard = dict(g_base)
++                    g_guard["guard_blocked"] = True
++                else:
++                    g_guard = dict(g_ko)
++                    g_guard["guard_blocked"] = False
++
++                # 4. Onset-locked adaptive entropy re-hydration
++                delta_h = g_ko["first_step_entropy"] - g_base["first_step_entropy"]
++                rel_h = delta_h / max(g_base["first_step_entropy"], 0.1)
++                triggered = (delta_h > args.delta_h_thresh) and (rel_h > args.rel_delta_thresh)
++                if triggered:
++                    g_adapt = dict(g_base)
++                    g_adapt["rehydrated"] = True
++                    g_adapt["kv_savings_pct"] = 0.0
++                else:
++                    g_adapt = dict(g_ko)
++                    g_adapt["rehydrated"] = False
++
++                rec[order_name] = {
++                    "layout": layout,
++                    "v2q_attn": v2q,
++                    "base": g_base,
++                    "gen_ko": g_ko,
++                    "guard_evict": g_guard,
++                    "adaptive_rehydrate": g_adapt,
++                }
++        except Exception as exc:
++            rec["error"] = f"{type(exc).__name__}: {exc}"
++        fout.write(json.dumps(rec) + "\n")
++        fout.flush()
++        existing_records.append(rec)
++        if (i + 1) % 10 == 0:
++            print(f"[{i + 1}/{args.n}] {(time.time() - t0) / 60:.1f} min", flush=True)
++    fout.close()
++
++    summary = _aggregate(existing_records)
++    with open(os.path.join(args.out, "summary.json"), "w", encoding="utf-8") as fs:
++        json.dump(summary, fs, indent=2)
++    print(json.dumps(summary, indent=2))
++    print("DONE")
++
++
++if __name__ == "__main__":
++    main()

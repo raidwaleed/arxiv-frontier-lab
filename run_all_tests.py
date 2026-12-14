@@ -96,6 +96,21 @@ SUITES: List[Tuple[str, str, str, str, Tuple[str, ...]]] = [
             "06_bol_adapt_div/main.tex",
         ),
     ),
+    (
+        "runpod",
+        "gpu-kit",
+        "RunPod Real-GPU Kit",
+        "2 patches + 4 scripts + API",
+        (
+            "patches/treecode_outlier_guard.patch",
+            "patches/looking_without_seeing_question_first.patch",
+            "01_validate_treecode_gpu.py",
+            "02_validate_question_first_vlm.py",
+            "03_validate_bol_real_datasets.py",
+            "launch_runpod_api.py",
+            "run_all_on_runpod.sh",
+        ),
+    ),
 ]
 
 PRESERVED_MODULE_PREFIXES = (
@@ -302,7 +317,7 @@ def print_summary_table(reports: List[SuiteTestReport], total_wall_s: float) -> 
     totals_row = (
         "TOTAL",
         f"{len(reports)} suites",
-        "10 labs + 2 LaTeX papers",
+        "10 labs + papers + runpod",
         str(tot_run),
         str(tot_pass),
         str(tot_fail),
@@ -342,7 +357,7 @@ def print_summary_table(reports: List[SuiteTestReport], total_wall_s: float) -> 
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Discover and execute unittest suites across all 10 arXiv Frontier Labs + papers/."
+        description="Discover and execute unittest suites across all 10 arXiv Frontier Labs + papers/ + runpod/."
     )
     parser.add_argument(
         "-v",

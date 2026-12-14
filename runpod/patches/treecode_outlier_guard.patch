@@ -1,0 +1,533 @@
+diff --git a/src/birch_treecode.py b/src/birch_treecode.py
+index 6f1a2b3..9e4c5d6 100644
+--- a/src/birch_treecode.py
++++ b/src/birch_treecode.py
+@@ -76,6 +76,7 @@ class BirchLeaf:
+     __slots__ = (
+         "node_id", "members", "n", "center_feat", "is_open",
+         "mu", "S0", "U_k", "lam", "W_v", "radius_feat",
++        "r_max", "r_max_eff", "crest_factor",
+     )
+ 
+     def __init__(self, node_id: int, first_idx: int, first_feat: np.ndarray, max_leaf_size: int) -> None:
+@@ -92,6 +93,9 @@ class BirchLeaf:
+         self.lam: np.ndarray = np.empty(0)
+         self.W_v: np.ndarray = np.empty(0)
+         self.radius_feat: float = 0.0
++        self.r_max: float = 0.0
++        self.r_max_eff: float = 0.0
++        self.crest_factor: float = 0.0
+ 
+     def add(self, idx: int, feat: np.ndarray, max_leaf_size: int) -> None:
+         n_old = self.n
+@@ -208,6 +212,7 @@ class BirchTreecodeIndex:
+         beam: int = 1,
+         shuffle_prefill: bool = True,
+         seed: int = 0,
++        outlier_kappa_threshold: float = 2.45,
+     ) -> None:
+         t0 = time.perf_counter()
+         self.d = int(K.shape[1])
+@@ -222,6 +227,7 @@ class BirchTreecodeIndex:
+         self.rank = rank
+         self.beam = max(1, int(beam))
+         self.q_weights = q_weights.astype(np.float32)
++        self.outlier_kappa_threshold = float(outlier_kappa_threshold)
+ 
+         # 1. Separate exact zones: sinks (fixed) + recent (sliding window) + middle (tree + trash)
+         self.s_end = min(n_sink, self.N)
+@@ -581,6 +587,7 @@ class BirchTreecodeIndex:
+                 # Track actual feature-space radius for diagnostics
+                 df = K_feat[idx] - lf.center_feat[None, :]
+                 lf.radius_feat = float(math.sqrt(max(float(np.max(np.sum(df * df, axis=1))), 0.0)))
++                self._update_leaf_outlier_guard(lf, delta)
+ 
+                 child_M2s.append(M2_lf)
+                 child_S1s.append(S1_lf)
+@@ -778,6 +785,7 @@ class BirchTreecodeIndex:
+                 self._compress_p2(lf, M2_lf, S1_lf)
+                 df = (K_c.astype(np.float32) * self.q_weights[None, :]) - lf.center_feat[None, :]
+                 lf.radius_feat = float(math.sqrt(max(float(np.max(np.sum(df * df, axis=1))), 0.0)))
++                self._update_leaf_outlier_guard(lf, delta)
+ 
+             # Ensure all ancestors of dirty_internals are included up to root
+             expanded_dirty = set(dirty_internals)
+@@ -843,6 +851,22 @@ class BirchTreecodeIndex:
+             node.U_k = np.zeros((0, self.d), dtype=np.float64)
+             node.W_v = np.zeros((0, self.d), dtype=np.float64)
+ 
++    def _update_leaf_outlier_guard(self, lf: BirchLeaf, delta: np.ndarray) -> None:
++        """Compute 1-float-per-leaf radial crest-factor outlier guard (Samuelson dilution fix)."""
++        if lf.n <= 1:
++            lf.r_max = 0.0
++            lf.crest_factor = 0.0
++            lf.r_max_eff = 0.0
++            return
++        sq_dists = np.sum(delta * delta, axis=1)
++        rms_r = math.sqrt(max(float(np.mean(sq_dists)), 0.0))
++        r_max = math.sqrt(max(float(np.max(sq_dists)), 0.0))
++        crest = (r_max / rms_r) if rms_r > 1e-12 else 0.0
++        gate = min(1.0, max(0.0, (crest - self.outlier_kappa_threshold) / 0.5))
++        lf.r_max = r_max
++        lf.crest_factor = crest
++        lf.r_max_eff = gate * r_max
++
+     # ------------------------------------------------------------------
+     # Tree statistics & leaf quality diagnostics
+     # ------------------------------------------------------------------
+@@ -1192,7 +1216,10 @@ class BirchTreecodeIndex:
+         tau_ref_leaves: float = 680.0,
+         tau_power: float = 0.75,
+         extra_K: Optional[np.ndarray] = None,
+         extra_V: Optional[np.ndarray] = None,
++        use_outlier_guard: bool = False,
++        alpha_out: float = 1.0,
++        ucb_cap: float = 9.0,
+     ) -> Tuple[np.ndarray, Dict[str, float]]:
+         """
+         Pure Barnes-Hut threshold traversal — NO priority queue, NO sorting!
+@@ -1350,11 +1377,17 @@ class BirchTreecodeIndex:
+                     bytes_read += eb
+                     loaded_u4[idx_l] = (eb > 0)
+ 
+-            ucb_boost = np.minimum(ucb_beta * sigmas, 9.0)
++            raw_boost = ucb_beta * sigmas
++            if use_outlier_guard:
++                q_norm = float(np.linalg.norm(q_tilde))
++                r_eff_vec = np.array([lf.r_max_eff for lf in all_leaves], dtype=np.float64)
++                raw_boost = np.maximum(raw_boost, float(alpha_out) * q_norm * r_eff_vec)
++                bytes_read += len(all_leaves) * FP16_BYTES
++            ucb_boost = np.minimum(raw_boost, float(ucb_cap))
+             rescale_m(float(np.max(s_vec + ucb_boost)))
+ 
+             w_p0 = n_vec * np.exp(s_vec - m_ref)
+-            if ucb_beta > 0.0:
++            if ucb_beta > 0.0 or use_outlier_guard:
+                 # FMM error proxy: mass * (exp(beta * sigma) - 1)
+                 err_proxy = w_p0 * np.expm1(ucb_boost)
+             else:
+@@ -1389,7 +1422,7 @@ class BirchTreecodeIndex:
+                         rescale_m(max_cl_s + 1.5)
+ 
+                 cl_eps = [
+-                    lf.n * math.exp(s_i - m_ref) * (math.expm1(b_i) if ucb_beta > 0.0 else 1.0)
++                    lf.n * math.exp(s_i - m_ref) * (math.expm1(b_i) if (ucb_beta > 0.0 or use_outlier_guard) else 1.0)
+                     for lf, s_i, b_i, _ in closed_leaf_items
+                 ]
+                 p2_thresh = tau_p2 * max(sum(cl_eps), 1e-30)
+@@ -1431,6 +1464,9 @@ class BirchTreecodeIndex:
+         adaptive_tau: bool = False,
+         tau_ref_leaves: float = 680.0,
+         tau_power: float = 0.75,
++        use_outlier_guard: bool = False,
++        alpha_out: float = 1.0,
++        ucb_cap: float = 9.0,
+     ) -> str:
+         """Trace the exact fate of a middle token `mid_idx` during evaluate_threshold."""
+         if mid_idx in set(self.trash_mid_idx.tolist()):
+@@ -1520,10 +1556,15 @@ class BirchTreecodeIndex:
+         s_vec = np.concatenate(s_parts)
+         n_vec = np.concatenate(n_parts)
+         sigmas = np.array([node_sig(lf) for lf in all_leaves], dtype=np.float64)
+-        boost = np.minimum(ucb_beta * sigmas, 9.0)
++        raw_boost = ucb_beta * sigmas
++        if use_outlier_guard:
++            q_norm = float(np.linalg.norm(q_tilde))
++            r_eff_vec = np.array([lf.r_max_eff for lf in all_leaves], dtype=np.float64)
++            raw_boost = np.maximum(raw_boost, float(alpha_out) * q_norm * r_eff_vec)
++        boost = np.minimum(raw_boost, float(ucb_cap))
+         m_l = float(np.max(s_vec + boost))
+         w_p0 = n_vec * np.exp(s_vec - m_l)
+-        err_proxy = w_p0 * np.expm1(boost) if ucb_beta > 0.0 else w_p0
++        err_proxy = w_p0 * np.expm1(boost) if (ucb_beta > 0.0 or use_outlier_guard) else w_p0
+         p2p_thresh = tau_p2p_eff * max(float(np.sum(err_proxy)), 1e-30)
+ 
+         target_lf = target_path[-1]
+diff --git a/src/gpu_birch_builder.py b/src/gpu_birch_builder.py
+index 1a2b3c4..5d6e7f8 100644
+--- a/src/gpu_birch_builder.py
++++ b/src/gpu_birch_builder.py
+@@ -127,7 +127,9 @@ def compute_moments_subspace_gpu(
+     oversample: int = 4,
+     n_iters: int = 3,
+     chunk_leaves: int = 2048,
+-) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
++    outlier_kappa_threshold: float = 2.45,
++    return_r_max_eff: bool = False,
++) -> Tuple[torch.Tensor, ...]:
+     """
+     Compute (mu, v_mean, U_k, lam, W_v) for M CSR-packed leaves in parallel on GPU
+     using matrix-free batched subspace iteration + Cholesky-QR directly on `delta [B, 64, D]`:
+@@ -146,8 +148,11 @@ def compute_moments_subspace_gpu(
+     U_out = torch.zeros((M, rank, D), device=device, dtype=torch.float16)
+     lam_out = torch.zeros((M, rank), device=device, dtype=torch.float32)
+     W_out = torch.zeros((M, rank, D), device=device, dtype=torch.float16)
++    r_max_eff_out = torch.zeros((M,), device=device, dtype=torch.float32)
+ 
+     if M == 0 or N_tok == 0:
++        if return_r_max_eff:
++            return mu_out, vm_out, U_out, lam_out, W_out, r_max_eff_out
+         return mu_out, vm_out, U_out, lam_out, W_out
+ 
+     # Deterministic orthonormal starting basis Q0 [1, D, k_sub] shared across leaves
+@@ -216,6 +221,16 @@ def compute_moments_subspace_gpu(
+         U_out[s:e] = (U_k * has_var[:, None, None]).to(torch.float16)
+         W_out[s:e] = (W_v * has_var[:, None, None]).to(torch.float16)
+ 
++        # 1-float-per-leaf radial crest-factor outlier guard
++        sq_dists = (delta * delta).sum(dim=2)                                # [B, 64]
++        rms_r = torch.sqrt((sq_dists.sum(dim=1) * inv_n).clamp(min=0.0))     # [B]
++        r_max = torch.sqrt(sq_dists.max(dim=1).values.clamp(min=0.0))        # [B]
++        crest = torch.where(rms_r > 1e-12, r_max / rms_r.clamp(min=1e-12), torch.zeros_like(rms_r))
++        gate = torch.clamp((crest - float(outlier_kappa_threshold)) / 0.5, 0.0, 1.0)
++        r_max_eff_out[s:e] = gate * r_max * has_var
++
++    if return_r_max_eff:
++        return mu_out, vm_out, U_out, lam_out, W_out, r_max_eff_out
+     return mu_out, vm_out, U_out, lam_out, W_out
+ 
+ 
+@@ -246,6 +261,7 @@ class GpuBirchHeadState:
+         rank: int = 4,
+         seed: int = 0,
+         defer_initial_moments: bool = False,
++        outlier_kappa_threshold: float = 2.45,
+     ) -> None:
+         self._defer_initial_moments = bool(defer_initial_moments)
+         self.device = K.device
+@@ -259,6 +275,7 @@ class GpuBirchHeadState:
+         self.r_scale = float(r_scale)
+         self.rank = int(rank)
+         self.seed = int(seed)
++        self.outlier_kappa_threshold = float(outlier_kappa_threshold)
+         self.q_weights = q_weights.to(device=self.device, dtype=torch.float32)
+ 
+         K_h = K.to(torch.float16).contiguous()
+@@ -293,6 +310,7 @@ class GpuBirchHeadState:
+         self.U_k = torch.empty((0, self.rank, self.D), device=self.device, dtype=torch.float16)
+         self.lam = torch.empty((0, self.rank), device=self.device, dtype=torch.float32)
+         self.W_v = torch.empty((0, self.rank, self.D), device=self.device, dtype=torch.float16)
++        self.r_max_eff = torch.empty((0,), device=self.device, dtype=torch.float32)
+ 
+         # Scratch for Triton ball cover (zero malloc per flush!)
+         self._cid_buf = torch.empty((1024,), device=self.device, dtype=torch.int32)
+@@ -508,6 +526,7 @@ class GpuBirchHeadState:
+             self.U_k = torch.empty((0, self.rank, self.D), device=self.device, dtype=torch.float16)
+             self.lam = torch.empty((0, self.rank), device=self.device, dtype=torch.float32)
+             self.W_v = torch.empty((0, self.rank, self.D), device=self.device, dtype=torch.float16)
++            self.r_max_eff = torch.empty((0,), device=self.device, dtype=torch.float32)
+             return
+ 
+         order = torch.argsort(self.tok_leaf)
+@@ -523,9 +542,10 @@ class GpuBirchHeadState:
+             self.leaf_start[1:] = torch.cumsum(self.leaf_n[:-1], dim=0).to(torch.int32)
+ 
+         if dirty_leaves is None or self.mu.shape[0] == 0:
+-            self.mu, self.v_mean, self.U_k, self.lam, self.W_v = compute_moments_subspace_gpu(
++            self.mu, self.v_mean, self.U_k, self.lam, self.W_v, self.r_max_eff = compute_moments_subspace_gpu(
+                 self.K_packed, self.V_packed, self.leaf_start, self.leaf_n,
+                 max_leaf_size=self.max_leaf_size, rank=self.rank,
++                outlier_kappa_threshold=self.outlier_kappa_threshold, return_r_max_eff=True,
+             )
+         else:
+             # Grow moment tensors if new leaves were added, then update ONLY dirty leaves!
+@@ -537,18 +557,21 @@ class GpuBirchHeadState:
+                 self.U_k = torch.cat([self.U_k, torch.zeros((pad, self.rank, self.D), device=self.device, dtype=torch.float16)], dim=0)
+                 self.lam = torch.cat([self.lam, torch.zeros((pad, self.rank), device=self.device, dtype=torch.float32)], dim=0)
+                 self.W_v = torch.cat([self.W_v, torch.zeros((pad, self.rank, self.D), device=self.device, dtype=torch.float16)], dim=0)
++                self.r_max_eff = torch.cat([self.r_max_eff, torch.zeros((pad,), device=self.device, dtype=torch.float32)], dim=0)
+ 
+             d_ids = torch.unique(dirty_leaves.long())
+             if d_ids.numel() > 0:
+-                mu_d, vm_d, U_d, lam_d, W_d = compute_moments_subspace_gpu(
++                mu_d, vm_d, U_d, lam_d, W_d, r_eff_d = compute_moments_subspace_gpu(
+                     self.K_packed, self.V_packed, self.leaf_start[d_ids], self.leaf_n[d_ids],
+                     max_leaf_size=self.max_leaf_size, rank=self.rank,
++                    outlier_kappa_threshold=self.outlier_kappa_threshold, return_r_max_eff=True,
+                 )
+                 self.mu[d_ids] = mu_d
+                 self.v_mean[d_ids] = vm_d
+                 self.U_k[d_ids] = U_d
+                 self.lam[d_ids] = lam_d
+                 self.W_v[d_ids] = W_d
++                self.r_max_eff[d_ids] = r_eff_d
+ 
+     @torch.no_grad()
+     def append_tokens(self, K_new: torch.Tensor, V_new: torch.Tensor) -> List[Dict[str, float]]:
+@@ -757,6 +780,7 @@ def pack_gpu_heads_to_layer(
+     leaf_U_route = torch.zeros((H_kv, 4, M_max, D), device=device, dtype=torch.float16)
+     leaf_lam_route = torch.zeros((H_kv, 4, M_max), device=device, dtype=torch.float32)
+     leaf_W_p2 = torch.zeros((H_kv, 4, M_max, D), device=device, dtype=torch.float16)
++    leaf_r_max_eff = torch.zeros((H_kv, M_max), device=device, dtype=torch.float32)
+     m_leaves = torch.zeros((H_kv,), device=device, dtype=torch.int32)
+ 
+     cursor = 0
+@@ -777,6 +801,8 @@ def pack_gpu_heads_to_layer(
+             leaf_U_route[h_idx, :, :m, :] = hd.U_k.transpose(0, 1)
+             leaf_lam_route[h_idx, :, :m] = hd.lam.transpose(0, 1)
+             leaf_W_p2[h_idx, :, :m, :] = hd.W_v.transpose(0, 1)
++            if hd.r_max_eff.shape[0] >= m:
++                leaf_r_max_eff[h_idx, :m] = hd.r_max_eff[:m]
+             cursor += int(hd.K_packed.shape[0])
+ 
+     return BirchLayerGpuIndex(
+@@ -786,6 +812,7 @@ def pack_gpu_heads_to_layer(
+         leaf_U_route=leaf_U_route, leaf_lam_route=leaf_lam_route,
+         leaf_W_p2=leaf_W_p2, m_leaves=m_leaves,
+         page_size=P, num_splits=num_splits,
++        leaf_r_max_eff=leaf_r_max_eff,
+     )
+ 
+ 
+@@ -804,6 +831,7 @@ def build_layer_gpu(
+     num_splits: int = 32,
+     extra_exact_cap: int = 256,
+     stream_split: int = 0,
++    outlier_kappa_threshold: float = 2.45,
+ ) -> Tuple[BirchLayerGpuIndex, Dict[str, float]]:
+     """Build all H_kv trees of one transformer layer 100% on GPU and return BirchLayerGpuIndex."""
+     H_kv, N, _ = K_layer.shape
+@@ -822,6 +850,7 @@ def build_layer_gpu(
+             max_trash_frac=max_trash_frac, flush_size=flush_size,
+             r_scale=r_scale, rank=4, seed=0,
+             defer_initial_moments=(not do_stream),
++            outlier_kappa_threshold=outlier_kappa_threshold,
+         )
+         if do_stream:
+             logs = hd.append_tokens(K_layer[h, stream_split:], V_layer[h, stream_split:])
+@@ -847,9 +876,10 @@ def build_layer_gpu(
+                     ln_parts.append(hd.leaf_n)
+                     cur += int(hd.K_packed.shape[0])
+             if st_parts:
+-                mu_a, vm_a, U_a, lam_a, W_a = compute_moments_subspace_gpu(
++                mu_a, vm_a, U_a, lam_a, W_a, r_eff_a = compute_moments_subspace_gpu(
+                     K_all, V_all, torch.cat(st_parts, dim=0), torch.cat(ln_parts, dim=0),
+                     max_leaf_size=max_leaf_size, rank=4,
++                    outlier_kappa_threshold=outlier_kappa_threshold, return_r_max_eff=True,
+                 )
+                 off = 0
+                 for hd, m_h in zip(heads, head_m):
+@@ -859,6 +889,7 @@ def build_layer_gpu(
+                         hd.U_k = U_a[off : off + m_h]
+                         hd.lam = lam_a[off : off + m_h]
+                         hd.W_v = W_a[off : off + m_h]
++                        hd.r_max_eff = r_eff_a[off : off + m_h]
+                         off += m_h
+ 
+     gpu_layer = pack_gpu_heads_to_layer(heads, num_splits=num_splits, extra_exact_cap=extra_exact_cap)
+diff --git a/src/triton_treecode.py b/src/triton_treecode.py
+index 2b3c4d5..7e8f9a0 100644
+--- a/src/triton_treecode.py
++++ b/src/triton_treecode.py
+@@ -36,6 +36,8 @@ def _route_leaves_kernel(
+     U_ROUTE_ptr,      # [H_kv, 4, M_max, D] fp16 (factor-major SoA!)
+     LAM_ROUTE_ptr,    # [H_kv, 4, M_max] fp32
+     LEAF_N_ptr,       # [H_kv, M_max] fp32
++    LEAF_R_MAX_EFF_ptr,  # [H_kv, M_max] fp32 (1-float-per-leaf outlier guard)
++    Q_NORM_ptr,       # [H_kv, G_PAD] fp32 (cached ||q_tilde|| for compaction)
+     M_LEAVES_ptr,     # [H_kv] int32
+     OUT_S_MU_ptr,     # [H_kv, G_PAD, M_max] fp32
+     OUT_SIGMA_ptr,    # [H_kv, G_PAD, M_max] fp32 (raw directional std -> reused by p=2!)
+@@ -52,12 +54,16 @@ def _route_leaves_kernel(
+     stride_bmh, stride_bmb, stride_bmg,
+     inv_sqrt_d,
+     ucb_beta,
++    alpha_out,
++    ucb_cap,
+     G_REAL: tl.constexpr,
+     G_PAD: tl.constexpr,      # 16
+     BLOCK_M: tl.constexpr,    # 64 leaves scored per CTA
+     HEAD_DIM: tl.constexpr,   # 128
+     R_ROUTE: tl.constexpr,    # 4
+     USE_UCB: tl.constexpr,
++    USE_OUTLIER_GUARD: tl.constexpr,
++    USE_BOOST: tl.constexpr,
+ ):
+     hkv = tl.program_id(0).to(tl.int64)
+     blk = tl.program_id(1)
+@@ -77,7 +83,8 @@ def _route_leaves_kernel(
+             mask=g_valid[:, None],
+             other=0.0,
+         )
+-        q_tile = (q_raw.to(tl.float32) * inv_sqrt_d).to(tl.float16)
++        q_f32 = q_raw.to(tl.float32) * inv_sqrt_d
++        q_tile = q_f32.to(tl.float16)
+ 
+         # 1) Centroid dot products via Tensor Core GEMM: [16, 128] @ [128, 64] -> [16, 64]
+         mu_tile = tl.load(
+@@ -128,10 +135,21 @@ def _route_leaves_kernel(
+         tl.store(out_sg_ptrs, sigma, mask=mask_2d)
+ 
+         # 3) Fused block-level (m_blk, z_blk) reduction while s_mu & sigma are in registers!
+-        b_val = tl.minimum(ucb_beta * sigma, 9.0)
++        b_val = ucb_beta * sigma
++        if USE_OUTLIER_GUARD:
++            q_norm = tl.sqrt(tl.maximum(tl.sum(q_f32 * q_f32, axis=1), 0.0))
++            if blk == 0:
++                tl.store(Q_NORM_ptr + hkv * G_PAD + g_offs, tl.where(g_valid, q_norm, 0.0))
++            r_max_eff = tl.load(
++                LEAF_R_MAX_EFF_ptr + hkv * stride_nh + m_offs.to(tl.int64) * stride_nm,
++                mask=m_mask,
++                other=0.0,
++            )
++            b_val = tl.maximum(b_val, alpha_out * q_norm[:, None] * r_max_eff[None, :])
++        b_val = tl.minimum(b_val, ucb_cap)
+         m_blk = tl.max(s_mu + b_val, axis=1)
+         w_p0 = leaf_n[None, :] * tl.exp(s_mu - m_blk[:, None])
+-        if USE_UCB:
++        if USE_BOOST:
+             expm1_b = tl.where(b_val < 1e-4, b_val + 0.5 * b_val * b_val, tl.exp(b_val) - 1.0)
+             ep = w_p0 * expm1_b
+         else:
+@@ -230,6 +248,8 @@ def _compact_parallel_kernel(
+     S_MU_ptr,         # [H_kv, G_PAD, M_max] fp32
+     SIGMA_ptr,        # [H_kv, G_PAD, M_max] fp32
+     LEAF_N_ptr,       # [H_kv, M_max] fp32
++    LEAF_R_MAX_EFF_ptr,  # [H_kv, M_max] fp32
++    Q_NORM_ptr,       # [H_kv, G_PAD] fp32
+     M_LEAVES_ptr,     # [H_kv] int32
+     THRESH_ptr,       # [H_kv, 3, G_PAD] fp32
+     P2P_IDS_ptr,      # [H_kv, M_max] int32
+@@ -240,10 +260,14 @@ def _compact_parallel_kernel(
+     stride_nh, stride_nm,
+     stride_ih, stride_im,
+     ucb_beta,
++    alpha_out,
++    ucb_cap,
+     G_REAL: tl.constexpr,
+     G_PAD: tl.constexpr,
+     BLOCK_M: tl.constexpr,
+     USE_UCB: tl.constexpr,
++    USE_OUTLIER_GUARD: tl.constexpr,
++    USE_BOOST: tl.constexpr,
+     MODE_ID: tl.constexpr,    # 0=drop, 1=p0, 2=hp
+ ):
+     hkv = tl.program_id(0).to(tl.int64)
+@@ -273,10 +297,19 @@ def _compact_parallel_kernel(
+             mask=mask_2d,
+             other=0.0,
+         )
+-        b_val = tl.minimum(ucb_beta * sg_val, 9.0)
++        b_val = ucb_beta * sg_val
++        if USE_OUTLIER_GUARD:
++            q_norm = tl.load(Q_NORM_ptr + hkv * G_PAD + g_offs)
++            r_max_eff = tl.load(
++                LEAF_R_MAX_EFF_ptr + hkv * stride_nh + m_offs.to(tl.int64) * stride_nm,
++                mask=m_mask,
++                other=0.0,
++            )
++            b_val = tl.maximum(b_val, alpha_out * q_norm[:, None] * r_max_eff[None, :])
++        b_val = tl.minimum(b_val, ucb_cap)
+ 
+         w_p0 = n_val[None, :] * tl.exp(s_val - m_ref[:, None])
+-        if USE_UCB:
++        if USE_BOOST:
+             expm1_b = tl.where(b_val < 1e-4, b_val + 0.5 * b_val * b_val, tl.exp(b_val) - 1.0)
+             ep = w_p0 * expm1_b
+         else:
+@@ -612,6 +645,7 @@ class BirchLayerGpuIndex:
+         m_leaves: torch.Tensor,        # [H_kv] int32
+         page_size: int = 64,
+         num_splits: int = 32,
++        leaf_r_max_eff: Optional[torch.Tensor] = None,
+     ) -> None:
+         self.device = K_packed.device
+         self.H_kv = int(leaf_n.shape[0])
+@@ -637,6 +671,10 @@ class BirchLayerGpuIndex:
+         self.leaf_U_route = leaf_U_route.contiguous()
+         self.leaf_lam_route = leaf_lam_route.contiguous()
+         self.leaf_W_p2 = leaf_W_p2.contiguous()
++        if leaf_r_max_eff is None:
++            self.leaf_r_max_eff = torch.zeros((self.H_kv, self.M_max), device=self.device, dtype=torch.float32)
++        else:
++            self.leaf_r_max_eff = leaf_r_max_eff.to(device=self.device, dtype=torch.float32).contiguous()
+         self.m_leaves = m_leaves.contiguous()
+ 
+         # Average real tokens per clean leaf (for accurate physical byte accounting)
+@@ -661,6 +699,7 @@ class BirchLayerGpuIndex:
+             (self.H_kv, self.num_splits, self.g_pad, self.head_dim), device=self.device, dtype=torch.float32
+         )
+         self._out_buf = torch.empty((self.H_kv, self.g_pad, self.head_dim), device=self.device, dtype=torch.float16)
++        self._q_norm = torch.zeros((self.H_kv, self.g_pad), device=self.device, dtype=torch.float32)
+ 
+     @classmethod
+     def from_birch_trees(
+@@ -706,6 +745,7 @@ class BirchLayerGpuIndex:
+         leaf_U_route = np.zeros((H_kv, 4, M_max, D), dtype=np.float16)
+         leaf_lam_route = np.zeros((H_kv, 4, M_max), dtype=np.float32)
+         leaf_W_p2 = np.zeros((H_kv, 4, M_max, D), dtype=np.float16)
++        leaf_r_max_eff = np.zeros((H_kv, M_max), dtype=np.float32)
+         m_leaves = np.zeros((H_kv,), dtype=np.int32)
+ 
+         cursor = 0
+@@ -731,6 +771,7 @@ class BirchLayerGpuIndex:
+                     leaf_U_route[h, :r_rt, mi] = lf.U_k[:r_rt].astype(np.float16)
+                     leaf_lam_route[h, :r_rt, mi] = lf.lam[:r_rt].astype(np.float32)
+                     leaf_W_p2[h, :r_rt, mi] = lf.W_v[:r_rt].astype(np.float16)
++                leaf_r_max_eff[h, mi] = float(getattr(lf, "r_max_eff", 0.0))
+ 
+         return cls(
+             K_exact=torch.from_numpy(K_exact).to(device),
+@@ -748,6 +789,7 @@ class BirchLayerGpuIndex:
+             m_leaves=torch.from_numpy(m_leaves).to(device),
+             page_size=P,
+             num_splits=num_splits,
++            leaf_r_max_eff=torch.from_numpy(leaf_r_max_eff).to(device),
+         )
+ 
+     def reset_decode_tokens(self) -> None:
+@@ -772,11 +814,16 @@ class BirchLayerGpuIndex:
+         tau_power: float = 0.75,
+         mode: str = "hp",
+         return_counts: bool = False,
++        use_outlier_guard: bool = False,
++        alpha_out: float = 1.0,
++        ucb_cap: float = 9.0,
+     ) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
+         H_kv, G, D = Q.shape
+         assert H_kv == self.H_kv and D == self.head_dim and G <= self.g_pad
+         mode_id = {"drop": 0, "p0": 1, "hp": 2}[mode]
+         use_ucb = bool(ucb_beta > 0.0)
++        use_guard = bool(use_outlier_guard)
++        use_boost = bool(use_ucb or use_guard)
+ 
+         inv_sqrt_d = 1.0 / math.sqrt(D)
+         Q_fp16 = Q if (Q.dtype == torch.float16 and Q.is_contiguous()) else Q.to(torch.float16).contiguous()
+@@ -784,14 +831,17 @@ class BirchLayerGpuIndex:
+         # Kernel 1: Leaf routing + fused block (m_blk, z_blk) reduction (zero Q padding kernel!)
+         _route_leaves_kernel[(H_kv, self.n_route_blks)](
+             Q_fp16, self.leaf_mu, self.leaf_U_route, self.leaf_lam_route,
+-            self.leaf_n, self.m_leaves, self._s_mu, self._sigma, self._c_route,
++            self.leaf_n, self.leaf_r_max_eff, self._q_norm,
++            self.m_leaves, self._s_mu, self._sigma, self._c_route,
+             self._blk_m, self._blk_z,
+             *Q_fp16.stride(), *self.leaf_mu.stride(),
+             *self.leaf_U_route.stride(), *self.leaf_lam_route.stride(),
+             *self.leaf_n.stride(), *self._s_mu.stride(), *self._c_route.stride(),
+             *self._blk_m.stride(),
+-            inv_sqrt_d=inv_sqrt_d, ucb_beta=float(ucb_beta),
++            inv_sqrt_d=inv_sqrt_d, ucb_beta=float(ucb_beta),
++            alpha_out=float(alpha_out), ucb_cap=float(ucb_cap),
+             G_REAL=G, G_PAD=self.g_pad, BLOCK_M=64, HEAD_DIM=D, R_ROUTE=4, USE_UCB=use_ucb,
++            USE_OUTLIER_GUARD=use_guard, USE_BOOST=use_boost,
+             num_warps=4, num_stages=2,
+         )
+ 
+@@ -807,11 +857,14 @@ class BirchLayerGpuIndex:
+ 
+         # Kernel 2b: Multi-SM parallel compaction into (p2p_ids, p2_ids, p0_ids)
+         _compact_parallel_kernel[(H_kv, triton.cdiv(self.M_max, 256))](
+-            self._s_mu, self._sigma, self.leaf_n, self.m_leaves, self._thresh,
++            self._s_mu, self._sigma, self.leaf_n, self.leaf_r_max_eff, self._q_norm,
++            self.m_leaves, self._thresh,
+             self._p2p_ids, self._p2_ids, self._p0_ids, self._counts,
+             *self._s_mu.stride(), *self.leaf_n.stride(), *self._p2p_ids.stride(),
+-            ucb_beta=float(ucb_beta), G_REAL=G, G_PAD=self.g_pad, BLOCK_M=256,
+-            USE_UCB=use_ucb, MODE_ID=mode_id,
++            ucb_beta=float(ucb_beta), alpha_out=float(alpha_out), ucb_cap=float(ucb_cap),
++            G_REAL=G, G_PAD=self.g_pad, BLOCK_M=256,
++            USE_UCB=use_ucb, USE_OUTLIER_GUARD=use_guard, USE_BOOST=use_boost,
++            MODE_ID=mode_id,
+             num_warps=4,
+         )
+ 
