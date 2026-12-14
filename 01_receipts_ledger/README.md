@@ -4,9 +4,11 @@ Reference implementation of **arXiv:2612.18963** (*"Keep the Receipts: A Justifi
 
 ## Files
 
-- `ledger.py` — Core Doyle (1979) TMS belief nodes, Eq. 1 labeling, `Assert`/`Reinstate` (Theorem 2), single-pass `O(V + E)` topological `Relabel` (Algorithm 1), `relabel_naive_sweep()`, lossless `to_dict()`/`from_dict()` snapshots, and three novel extensions.
-- `mcp_server.py` — Zero-dependency JSON-RPC 2.0 / MCP-compatible tool router (`ReceiptsMCPServer`, `LedgerStorage`, `main()`) exposing `assert_belief`, `reinstate_belief`, `add_relational_rule`, `get_active_state`, `explain_receipt`, and `compact_history`, with persistent atomic JSON & SQLite disk storage (`--storage <path>`), AST expression sandbox, and `stdio` transport.
-- `pyproject.toml` — Installable Python package `receipts-mcp` exposing the `receipts-mcp` console script (`mcp_server:main`).
+- `receipts_mcp/` — Clean PyPI package namespace (`receipts_mcp/__init__.py`, `receipts_mcp/ledger.py`, `receipts_mcp/mcp_server.py`):
+  - `receipts_mcp/ledger.py` — Core Doyle (1979) TMS belief nodes, Eq. 1 labeling, `Assert`/`Reinstate` (Theorem 2), single-pass `O(V + E)` topological `Relabel` (Algorithm 1), `relabel_naive_sweep()`, lossless `to_dict()`/`from_dict()` snapshots, and three novel extensions.
+  - `receipts_mcp/mcp_server.py` — Zero-dependency JSON-RPC 2.0 / MCP-compatible tool router (`ReceiptsMCPServer`, `LedgerStorage`, `main()`) exposing `assert_belief`, `reinstate_belief`, `add_relational_rule`, `get_active_state`, `explain_receipt`, and `compact_history`, with persistent atomic JSON & SQLite disk storage (`--storage <path>`), AST expression sandbox, and `stdio` transport.
+- `ledger.py`, `mcp_server.py`, `__init__.py` — Thin backward-compatible re-export shims forwarding to `receipts_mcp`.
+- `pyproject.toml` — Installable Python package `receipts-mcp` (SPDX `license = "MIT"`, `packages = ["receipts_mcp"]`) exposing console script `receipts-mcp = "receipts_mcp.mcp_server:main"`.
 - `mcp_config.example.json` — Ready-to-paste MCP client configuration for Antigravity, Claude Desktop, and Cursor.
 - `demo.py` — Runnable demonstration (`run_demo() -> dict`) covering Theorem 2 revision/revert/restate-then-revert, relational cascading, naive sweep oscillation vs. Cycle Guard stability, compaction savings, and an MCP roundtrip.
 - `test_lab.py` — Comprehensive `unittest` test suite (including subprocess stdio JSON-RPC persistence & restart tests).

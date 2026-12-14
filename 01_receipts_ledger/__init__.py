@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .ledger import (
+from .receipts_mcp import (
     BeliefNode,
     BeliefNotFoundError,
     CompactionReport,
@@ -8,11 +8,12 @@ from .ledger import (
     CycleGuardEvent,
     Justification,
     Label,
+    LedgerStorage,
     ReceiptsLedger,
+    ReceiptsMCPServer,
     RelationalRule,
     SweepResult,
 )
-from .mcp_server import LedgerStorage, ReceiptsMCPServer
 
 __all__ = [
     "BeliefNode",

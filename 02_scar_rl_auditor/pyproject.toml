@@ -8,7 +8,7 @@ version = "0.2.0"
 description = "Label-free SCAR (arXiv:2612.18954) + Axis G structural skeleton RL membership inference auditor with live OpenAI/vLLM/Ollama endpoint support."
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "MIT" }
+license = "MIT"
 dependencies = [
     "numpy>=1.21",
     "scipy>=1.9",
@@ -22,14 +22,8 @@ keywords = [
 ]
 
 [project.scripts]
-scar-audit = "live_auditor:scar_audit_entrypoint"
-scar-audit-jsonl = "cli:main"
+scar-audit = "scar_audit.live_auditor:scar_audit_entrypoint"
+scar-audit-jsonl = "scar_audit.cli:main"
 
 [tool.setuptools]
-py-modules = [
-    "scar",
-    "structural_axis",
-    "cli",
-    "live_auditor",
-    "demo",
-]
+packages = ["scar_audit"]

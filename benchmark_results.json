@@ -1,8 +1,8 @@
 {
   "metadata": {
-    "generated_at_utc": "2026-12-14T05:40:13Z",
+    "generated_at_utc": "2026-12-14T05:51:21Z",
     "python_version": "3.9.6",
-    "total_runtime_s": 7.5168,
+    "total_runtime_s": 4.7985,
     "labs_succeeded": 6,
     "labs_total": 6,
     "arxiv_api_terms_url": "https://info.arxiv.org/help/api/index.html"
@@ -139,7 +139,7 @@
       "udp_epochs_completed": 3,
       "udp_total_wire_bytes": 11844,
       "udp_total_datagrams": 22,
-      "udp_avg_rekey_ms": 4.667,
+      "udp_avg_rekey_ms": 3.418,
       "udp_tamper_dropped_fail_closed": true,
       "phase2_artifacts": [
         "udp_harness.py",
@@ -154,14 +154,14 @@
       "scenario_a_bol_div_regret": 0.3428,
       "scenario_a_bol_adapt_div_regret": 1.2798,
       "scenario_a_bol_adapt_div_diversity": 4.054,
-      "scenario_a_bol_div_speedup_vs_gp": 2.73,
+      "scenario_a_bol_div_speedup_vs_gp": 3.71,
       "scenario_b_vanilla_bol_regret": 2.8552,
       "scenario_b_bol_adapt_regret": 0.0,
       "scenario_b_bol_div_regret": 0.0989,
       "scenario_b_bol_adapt_div_regret": 0.0,
       "scenario_b_bol_adapt_mean_c_t": 11.28,
-      "scenario_b_bol_adapt_speedup_vs_gp": 7.06,
-      "scenario_b_bol_adapt_div_speedup_vs_gp": 6.7,
+      "scenario_b_bol_adapt_speedup_vs_gp": 4.26,
+      "scenario_b_bol_adapt_div_speedup_vs_gp": 3.94,
       "phase2_package": "bol-opt"
     }
   },
@@ -169,7 +169,7 @@
     "01_receipts_ledger": {
       "arxiv_id": "2612.18963",
       "title": "Keep the Receipts: A Justification Ledger for Dialogue Revision",
-      "runtime_s": 0.028,
+      "runtime_s": 0.0224,
       "result": {
         "theorem2_dialogue_revision": {
           "state_after_revision": {
@@ -280,18 +280,18 @@
             "stay_nights": 4
           }
         },
-        "elapsed_ms": 8.59
+        "elapsed_ms": 8.37
       }
     },
     "02_scar_rl_auditor": {
       "arxiv_id": "2612.18954",
       "title": "The Scar of RL: Membership Inference Attack for Reasoning Models (SCAR)",
-      "runtime_s": 2.5779,
+      "runtime_s": 2.3037,
       "result": {
         "seed": 202612,
         "n_prompts_per_condition": 80,
         "rollouts_per_prompt": 6,
-        "elapsed_seconds": 1.3098,
+        "elapsed_seconds": 1.2543,
         "conditions": {
           "verbatim": {
             "n_prompts": 80,
@@ -476,7 +476,7 @@
     "03_visual_kv_evictor": {
       "arxiv_id": "2612.18988",
       "title": "Looking Without Seeing: Visual Grounding Is Frozen at the Prompt in VLMs",
-      "runtime_s": 1.0982,
+      "runtime_s": 0.8162,
       "result": {
         "paper": "arXiv:2612.18988",
         "title": "Looking Without Seeing: Visual Grounding Is Frozen at the Prompt in Vision-Language Models",
@@ -661,17 +661,17 @@
             "question_first_guard_blocked": true
           }
         },
-        "runtime_seconds": 1.082
+        "runtime_seconds": 0.805
       }
     },
     "04_treecode_attention": {
       "arxiv_id": "2612.18616",
       "title": "Treecode Attention: Multipole Far-Field Approximations (BIRCH-TC)",
-      "runtime_s": 1.2244,
+      "runtime_s": 0.661,
       "result": {
         "paper": "arXiv:2612.18616",
         "title": "Treecode Attention: Multipole Far-Field Approximations for Sub-Linear Long-Context LLM Decoding on GPUs (BIRCH-TC)",
-        "total_runtime_s": 1.2137271670000005,
+        "total_runtime_s": 0.6550886670000002,
         "scenarios": {
           "diffuse_prose": {
             "num_tokens": 2048,
@@ -681,7 +681,7 @@
             "num_leaves": 81,
             "max_leaf_observed": 55,
             "outlier_guard_triggered_leaves": 0,
-            "build_ms": 120.14858399999983,
+            "build_ms": 89.78650000000022,
             "methods": {
               "exact_sdpa": {
                 "rel_l2_error": 0.0,
@@ -692,7 +692,7 @@
                 "p2p_token_fraction": 1.0,
                 "p2_leaf_fraction": 0.0,
                 "p0_leaf_fraction": 0.0,
-                "avg_query_ms": 0.32696883333331134
+                "avg_query_ms": 0.1984095833333551
               },
               "birch_drop": {
                 "rel_l2_error": 1.4109869105766812,
@@ -703,7 +703,7 @@
                 "p2p_token_fraction": 0.08430989583333333,
                 "p2_leaf_fraction": 0.0,
                 "p0_leaf_fraction": 0.0,
-                "avg_query_ms": 1.0083193333333778
+                "avg_query_ms": 0.5370797499999469
               },
               "monopole": {
                 "rel_l2_error": 0.0388063020641783,
@@ -714,7 +714,7 @@
                 "p2p_token_fraction": 0.08430989583333333,
                 "p2_leaf_fraction": 0.0,
                 "p0_leaf_fraction": 0.9516460905349796,
-                "avg_query_ms": 1.2748089999999508
+                "avg_query_ms": 0.5131075833333387
               },
               "birch_tc": {
                 "rel_l2_error": 0.018485597898965946,
@@ -725,7 +725,7 @@
                 "p2p_token_fraction": 0.08430989583333333,
                 "p2_leaf_fraction": 0.3055555555555555,
                 "p0_leaf_fraction": 0.6460905349794238,
-                "avg_query_ms": 2.164996499999979
+                "avg_query_ms": 1.0067049166666193
               },
               "birch_tc_outlier_guard": {
                 "rel_l2_error": 0.018485597898965946,
@@ -736,7 +736,7 @@
                 "p2p_token_fraction": 0.08430989583333333,
                 "p2_leaf_fraction": 0.3055555555555555,
                 "p0_leaf_fraction": 0.6460905349794238,
-                "avg_query_ms": 1.9187361666666753
+                "avg_query_ms": 0.9262326666666191
               },
               "birch_tc_4bit_p2p": {
                 "rel_l2_error": 0.019185159016331558,
@@ -747,7 +747,7 @@
                 "p2p_token_fraction": 0.08430989583333333,
                 "p2_leaf_fraction": 0.3055555555555555,
                 "p0_leaf_fraction": 0.6460905349794238,
-                "avg_query_ms": 1.5823229166667119
+                "avg_query_ms": 1.0894375000000123
               },
               "samuelson_beta": {
                 "rel_l2_error": 0.02239809021573703,
@@ -758,7 +758,7 @@
                 "p2p_token_fraction": 0.1138916015625,
                 "p2_leaf_fraction": 0.12757201646090535,
                 "p0_leaf_fraction": 0.8065843621399177,
-                "avg_query_ms": 2.536718666666641
+                "avg_query_ms": 0.9627394999999946
               }
             },
             "vram": {
@@ -807,7 +807,7 @@
                 "p2p_token_fraction": 1.0,
                 "p2_leaf_fraction": 0.0,
                 "p0_leaf_fraction": 0.0,
-                "avg_query_ms": 2.063890624999898
+                "avg_query_ms": 0.18560949999990584
               },
               "birch_drop": {
                 "rel_l2_error": 0.0868488632253765,
@@ -818,7 +818,7 @@
                 "p2p_token_fraction": 0.00048828125,
                 "p2_leaf_fraction": 0.0,
                 "p0_leaf_fraction": 0.0,
-                "avg_query_ms": 1.4820991249999693
+                "avg_query_ms": 0.4011457500001647
               },
               "monopole": {
                 "rel_l2_error": 0.005839297164676794,
@@ -829,7 +829,7 @@
                 "p2p_token_fraction": 0.00048828125,
                 "p2_leaf_fraction": 0.0,
                 "p0_leaf_fraction": 0.987012987012987,
-                "avg_query_ms": 1.869749874999993
+                "avg_query_ms": 0.4151562499999373
               },
               "birch_tc": {
                 "rel_l2_error": 0.005724943260611004,
@@ -840,7 +840,7 @@
                 "p2p_token_fraction": 0.00048828125,
                 "p2_leaf_fraction": 0.003246753246753247,
                 "p0_leaf_fraction": 0.9837662337662338,
-                "avg_query_ms": 0.8023697499999205
+                "avg_query_ms": 0.5299115000000909
               },
               "birch_tc_outlier_guard": {
                 "rel_l2_error": 0.005724943260611004,
@@ -851,7 +851,7 @@
                 "p2p_token_fraction": 0.00048828125,
                 "p2_leaf_fraction": 0.003246753246753247,
                 "p0_leaf_fraction": 0.9837662337662338,
-                "avg_query_ms": 1.0923074999998894
+                "avg_query_ms": 0.5075207499999901
               },
               "birch_tc_4bit_p2p": {
                 "rel_l2_error": 0.005798431627089944,
@@ -862,7 +862,7 @@
                 "p2p_token_fraction": 0.00048828125,
                 "p2_leaf_fraction": 0.003246753246753247,
                 "p0_leaf_fraction": 0.9837662337662338,
-                "avg_query_ms": 1.1791926249998808
+                "avg_query_ms": 0.5403334999999898
               }
             }
           },
@@ -894,7 +894,7 @@
                 "p2p_token_fraction": 1.0,
                 "p2_leaf_fraction": 0.0,
                 "p0_leaf_fraction": 0.0,
-                "avg_query_ms": 0.4629094999999417
+                "avg_query_ms": 0.2037081666666681
               },
               "birch_drop": {
                 "rel_l2_error": 1.1231493953482479,
@@ -905,7 +905,7 @@
                 "p2p_token_fraction": 0.0263671875,
                 "p2_leaf_fraction": 0.0,
                 "p0_leaf_fraction": 0.0,
-                "avg_query_ms": 0.4160140000000941
+                "avg_query_ms": 0.37623599999999274
               },
               "monopole": {
                 "rel_l2_error": 1.0489692529574872,
@@ -916,7 +916,7 @@
                 "p2p_token_fraction": 0.0263671875,
                 "p2_leaf_fraction": 0.0,
                 "p0_leaf_fraction": 0.9859154929577464,
-                "avg_query_ms": 0.35487516666687924
+                "avg_query_ms": 0.3223473333333615
               },
               "birch_tc": {
                 "rel_l2_error": 1.042541784813262,
@@ -927,7 +927,7 @@
                 "p2p_token_fraction": 0.0263671875,
                 "p2_leaf_fraction": 0.04225352112676056,
                 "p0_leaf_fraction": 0.9436619718309859,
-                "avg_query_ms": 1.5406320000002083
+                "avg_query_ms": 0.7460419999999838
               },
               "birch_tc_outlier_guard": {
                 "rel_l2_error": 0.017872094784110046,
@@ -938,7 +938,7 @@
                 "p2p_token_fraction": 0.056640625,
                 "p2_leaf_fraction": 0.0,
                 "p0_leaf_fraction": 0.971830985915493,
-                "avg_query_ms": 1.2714861666666504
+                "avg_query_ms": 0.43163883333334024
               },
               "birch_tc_4bit_p2p": {
                 "rel_l2_error": 1.041536005155512,
@@ -949,7 +949,7 @@
                 "p2p_token_fraction": 0.0263671875,
                 "p2_leaf_fraction": 0.04225352112676056,
                 "p0_leaf_fraction": 0.9436619718309859,
-                "avg_query_ms": 1.4740206666664275
+                "avg_query_ms": 0.8966878333333353
               },
               "samuelson_beta": {
                 "rel_l2_error": 0.014585986910312591,
@@ -960,7 +960,7 @@
                 "p2p_token_fraction": 0.056640625,
                 "p2_leaf_fraction": 0.04225352112676056,
                 "p0_leaf_fraction": 0.9295774647887324,
-                "avg_query_ms": 2.0557431666666424
+                "avg_query_ms": 0.7451459999999374
               }
             },
             "outlier_guard_mitigation": {
@@ -985,7 +985,7 @@
     "05_pqp2p_vpn": {
       "arxiv_id": "2612.18453",
       "title": "Removing the Last Trusted Server: Live PQ Rekeying Through NATs (PQP2P)",
-      "runtime_s": 0.6493,
+      "runtime_s": 0.1812,
       "result": {
         "lab": "05_pqp2p_vpn",
         "paper": {
@@ -1001,7 +1001,7 @@
           "ipv6_token_bytes": 228,
           "within_558b_limit": true,
           "psk0_agreed": true,
-          "safety_number_6digit": "266785",
+          "safety_number_6digit": "592197",
           "sas_20bit_mitm_bound": 9.5367431640625e-07,
           "sas_6digit_mitm_bound": 1e-06,
           "commit_equivocation_caught": true,
@@ -1013,9 +1013,9 @@
           "mlkem768_ct_bytes": 1088,
           "mlkem768_ss_bytes": 32,
           "mlkem768_roundtrip_ok": true,
-          "mlkem768_keygen_ms": 0.656,
-          "mlkem768_encaps_ms": 48.058,
-          "mlkem768_decaps_ms": 37.189,
+          "mlkem768_keygen_ms": 0.629,
+          "mlkem768_encaps_ms": 0.559,
+          "mlkem768_decaps_ms": 0.921,
           "epochs_rotated": 3,
           "all_epochs_synced": true,
           "all_epoch_psks_distinct": true,
@@ -1283,7 +1283,7 @@
           "pairing_dgram_a_bytes": 162,
           "pairing_dgram_b_bytes": 160,
           "within_558b_limit": true,
-          "sas_6digit": "482182",
+          "sas_6digit": "940008",
           "sas_matched": true,
           "psk0_matched": true,
           "epochs_completed": 3,
@@ -1297,27 +1297,27 @@
           "total_datagrams_sent": 22,
           "total_datagrams_received": 22,
           "per_epoch_latency_ms": [
-            3.894,
-            5.539,
-            4.567
+            3.317,
+            3.242,
+            3.696
           ],
-          "avg_rekey_latency_ms": 4.667,
+          "avg_rekey_latency_ms": 3.418,
           "tamper_init_dropped_fail_closed": true,
           "tamper_resp_ct_dropped_fail_closed": true,
           "epochs_preserved_after_tamper": true,
-          "runtime_s": 0.0261
+          "runtime_s": 0.019
         },
-        "runtime_s": 0.4623
+        "runtime_s": 0.1243
       }
     },
     "06_bol_optimizer": {
       "arxiv_id": "2612.18909",
       "title": "Traveling Light: A Bayesian Optimization Layer for Experimental Design (BOL)",
-      "runtime_s": 1.9332,
+      "runtime_s": 0.8123,
       "result": {
         "paper": "arXiv:2612.18909",
         "title": "Traveling Light: A Bayesian Optimization Layer for Parallel Experimental Design (BOL)",
-        "total_wall_time_s": 1.9231542910000003,
+        "total_wall_time_s": 0.8055370000000002,
         "scenario_a": {
           "scenario": "Scenario A: High-D Multimodal Candidate Pool",
           "config": {
@@ -1350,9 +1350,9 @@
                 1.6571027310300717
               ],
               "mean_batch_diversity": 3.9397949189085812,
-              "wall_time_s": 0.0012127080000006174,
+              "wall_time_s": 0.0017522080000000884,
               "n_evals": 176,
-              "speedup_vs_gp": 389.44638775349017
+              "speedup_vs_gp": 144.1865063964936
             },
             "GP-BO (Kriging Believer)": {
               "method": "GP-BO (Kriging Believer)",
@@ -1373,7 +1373,7 @@
                 1.5988587905964047
               ],
               "mean_batch_diversity": 3.1103607806024414,
-              "wall_time_s": 0.47228475000000003,
+              "wall_time_s": 0.25264475,
               "n_evals": 176,
               "speedup_vs_gp": 1.0
             },
@@ -1396,7 +1396,7 @@
                 1.031341885106098
               ],
               "mean_batch_diversity": 3.656309682722447,
-              "wall_time_s": 0.3530652080000003,
+              "wall_time_s": 0.07341670899999997,
               "n_evals": 176,
               "mean_hyp_cosine": 0.00032780227116027525,
               "mean_hyp_angle_deg": 89.98122977574049,
@@ -1414,7 +1414,7 @@
                 0.5,
                 0.5
               ],
-              "speedup_vs_gp": 1.337670037428326
+              "speedup_vs_gp": 3.441243191655459
             },
             "BOL-Adapt": {
               "method": "BOL-Adapt",
@@ -1435,7 +1435,7 @@
                 1.355316071610794
               ],
               "mean_batch_diversity": 4.161497928230338,
-              "wall_time_s": 0.10459616599999944,
+              "wall_time_s": 0.06931570899999961,
               "n_evals": 176,
               "mean_hyp_cosine": 0.0009826321511739182,
               "mean_hyp_angle_deg": 89.94349012376199,
@@ -1455,7 +1455,7 @@
               ],
               "mean_eps_hat": 0.8300643598677121,
               "final_eps_hat": 0.798472518187705,
-              "speedup_vs_gp": 4.515316077646695
+              "speedup_vs_gp": 3.6448411715734075
             },
             "BOL-Div": {
               "method": "BOL-Div",
@@ -1476,7 +1476,7 @@
                 0.3427998622879791
               ],
               "mean_batch_diversity": 3.564555676722793,
-              "wall_time_s": 0.17299687499999994,
+              "wall_time_s": 0.06815591599999937,
               "n_evals": 176,
               "mean_hyp_cosine": -0.06666666666666665,
               "mean_hyp_angle_deg": 95.99999994457231,
@@ -1494,7 +1494,7 @@
                 0.5,
                 0.5
               ],
-              "speedup_vs_gp": 2.7300189671056208
+              "speedup_vs_gp": 3.7068645662395956
             },
             "BOL-AdaptDiv": {
               "method": "BOL-AdaptDiv",
@@ -1515,7 +1515,7 @@
                 1.2798478360451
               ],
               "mean_batch_diversity": 4.0542961873942405,
-              "wall_time_s": 0.13724783299999999,
+              "wall_time_s": 0.07131449999999973,
               "n_evals": 176,
               "mean_hyp_cosine": -0.06666666666666665,
               "mean_hyp_angle_deg": 95.99999994308214,
@@ -1535,7 +1535,7 @@
               ],
               "mean_eps_hat": 0.7241681069777673,
               "final_eps_hat": 0.7018323379693167,
-              "speedup_vs_gp": 3.4411089754692163
+              "speedup_vs_gp": 3.542684166614096
             }
           }
         },
@@ -1571,9 +1571,9 @@
                 0.9036835782436521
               ],
               "mean_batch_diversity": 3.289459870973958,
-              "wall_time_s": 0.0009181250000001029,
+              "wall_time_s": 0.0008845409999995724,
               "n_evals": 176,
-              "speedup_vs_gp": 432.3423651463092
+              "speedup_vs_gp": 149.4600024194063
             },
             "GP-BO (Kriging Believer)": {
               "method": "GP-BO (Kriging Believer)",
@@ -1594,7 +1594,7 @@
                 3.1403397486787408
               ],
               "mean_batch_diversity": 3.7151729154428894,
-              "wall_time_s": 0.3969443339999996,
+              "wall_time_s": 0.13220350000000014,
               "n_evals": 176,
               "speedup_vs_gp": 1.0
             },
@@ -1617,7 +1617,7 @@
                 2.855183970438877
               ],
               "mean_batch_diversity": 2.069830465766322,
-              "wall_time_s": 0.10109866699999959,
+              "wall_time_s": 0.029046958000000345,
               "n_evals": 176,
               "mean_hyp_cosine": 0.0037892713222047007,
               "mean_hyp_angle_deg": 89.78243832149919,
@@ -1635,7 +1635,7 @@
                 0.1,
                 0.1
               ],
-              "speedup_vs_gp": 3.9263063082721086
+              "speedup_vs_gp": 4.551371610066657
             },
             "BOL-Adapt": {
               "method": "BOL-Adapt",
@@ -1656,7 +1656,7 @@
                 0.0
               ],
               "mean_batch_diversity": 2.778226284420151,
-              "wall_time_s": 0.05620633300000044,
+              "wall_time_s": 0.031065708000000747,
               "n_evals": 176,
               "mean_hyp_cosine": -0.0016556064097080255,
               "mean_hyp_angle_deg": 90.09514195705023,
@@ -1676,7 +1676,7 @@
               ],
               "mean_eps_hat": 0.7219620313870727,
               "final_eps_hat": 0.6268261325914211,
-              "speedup_vs_gp": 7.062270616373363
+              "speedup_vs_gp": 4.255608788957811
             },
             "BOL-Div": {
               "method": "BOL-Div",
@@ -1697,7 +1697,7 @@
                 0.09893388486567112
               ],
               "mean_batch_diversity": 2.2067522801704644,
-              "wall_time_s": 0.05447729200000051,
+              "wall_time_s": 0.029988499999999974,
               "n_evals": 176,
               "mean_hyp_cosine": -0.06666666666666665,
               "mean_hyp_angle_deg": 95.99999995732591,
@@ -1715,7 +1715,7 @@
                 0.5,
                 0.5
               ],
-              "speedup_vs_gp": 7.28641823826331
+              "speedup_vs_gp": 4.4084732480784385
             },
             "BOL-AdaptDiv": {
               "method": "BOL-AdaptDiv",
@@ -1736,7 +1736,7 @@
                 0.0
               ],
               "mean_batch_diversity": 2.374504273131881,
-              "wall_time_s": 0.059239499999999445,
+              "wall_time_s": 0.03352629100000026,
               "n_evals": 176,
               "mean_hyp_cosine": -0.06666666666666665,
               "mean_hyp_angle_deg": 95.99999995550095,
@@ -1756,7 +1756,7 @@
               ],
               "mean_eps_hat": 0.5790837980888082,
               "final_eps_hat": 0.538861563002323,
-              "speedup_vs_gp": 6.700669890866792
+              "speedup_vs_gp": 3.943278425877742
             }
           }
         },
@@ -1766,8 +1766,8 @@
           "scenario_a_bol_adapt_regret": 1.355316071610794,
           "scenario_a_bol_div_regret": 0.3427998622879791,
           "scenario_a_bol_adapt_div_regret": 1.2798478360451,
-          "scenario_a_bol_div_speedup_vs_gp": 2.7300189671056208,
-          "scenario_a_bol_adapt_div_speedup_vs_gp": 3.4411089754692163,
+          "scenario_a_bol_div_speedup_vs_gp": 3.7068645662395956,
+          "scenario_a_bol_adapt_div_speedup_vs_gp": 3.542684166614096,
           "scenario_a_bol_div_diversity": 3.564555676722793,
           "scenario_a_bol_adapt_div_diversity": 4.0542961873942405,
           "scenario_a_vanilla_bol_diversity": 3.656309682722447,
@@ -1777,9 +1777,9 @@
           "scenario_b_bol_adapt_div_regret": 0.0,
           "scenario_b_bol_adapt_mean_c_t": 11.283360125494813,
           "scenario_b_bol_adapt_mean_eps_hat": 0.7219620313870727,
-          "scenario_b_bol_adapt_speedup_vs_gp": 7.062270616373363,
-          "scenario_b_bol_adapt_div_speedup_vs_gp": 6.700669890866792,
-          "total_wall_time_s": 1.9231542910000003
+          "scenario_b_bol_adapt_speedup_vs_gp": 4.255608788957811,
+          "scenario_b_bol_adapt_div_speedup_vs_gp": 3.943278425877742,
+          "total_wall_time_s": 0.8055370000000002
         }
       }
     }

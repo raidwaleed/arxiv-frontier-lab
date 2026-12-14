@@ -741,10 +741,45 @@ class TestCLIAndPackaging(_BaseLabTest):
         with open(pyproject_path, "r", encoding="utf-8") as fh:
             text = fh.read()
         self.assertIn('name = "bol-opt"', text)
-        self.assertIn('bol-opt = "cli:main"', text)
+        self.assertIn('license = "MIT"', text)
+        self.assertIn('bol-opt = "bol_opt.cli:main"', text)
         self.assertIn('requires-python = ">=3.9"', text)
-        for mod in ('"bol"', '"api"', '"cli"', '"benchmark"', '"demo"'):
-            self.assertIn(mod, text)
+        self.assertIn('packages = ["bol_opt"]', text)
+        self.assertNotIn("py-modules", text)
+
+    def test_bol_opt_package_namespace_shims_and_wheel(self) -> None:
+        import glob
+        import zipfile
+        import bol_opt
+        from bol_opt import BOLAdaptDiv as PkgBOLAdaptDiv
+        from bol_opt import BOLOptimizer as PkgBOLOptimizer
+        from bol_opt.benchmark import evaluate_optimizer as pkg_evaluate_optimizer
+        from bol_opt.cli import main as pkg_cli_main
+
+        self.assertEqual(bol_opt.__version__, "0.2.0")
+        # Top-level backward-compatible shims must resolve to the exact package classes/functions
+        self.assertIs(PkgBOLOptimizer, BOLOptimizer)
+        self.assertIs(PkgBOLAdaptDiv, BOLAdaptDiv)
+        self.assertIs(pkg_evaluate_optimizer, evaluate_optimizer)
+        self.assertIs(pkg_cli_main, cli.main)
+        self.assertIs(bol_opt.cli_main, cli.main)
+
+        # If a built wheel exists in dist/, verify zero top-level flat .py pollution
+        wheels = sorted(glob.glob(os.path.join(_THIS_DIR, "dist", "bol_opt-*.whl")))
+        if wheels:
+            with zipfile.ZipFile(wheels[-1], "r") as zf:
+                names = zf.namelist()
+            self.assertGreater(len(names), 0)
+            for entry in names:
+                self.assertTrue(
+                    entry.startswith("bol_opt/") or entry.startswith("bol_opt-"),
+                    f"Unexpected top-level wheel entry: {entry}",
+                )
+            self.assertIn("bol_opt/__init__.py", names)
+            self.assertIn("bol_opt/bol.py", names)
+            self.assertIn("bol_opt/api.py", names)
+            self.assertIn("bol_opt/cli.py", names)
+            self.assertIn("bol_opt/benchmark.py", names)
 
 
 if __name__ == "__main__":

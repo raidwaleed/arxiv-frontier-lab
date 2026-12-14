@@ -943,7 +943,12 @@ class TestLiveAuditorAndPackage(unittest.TestCase):
         self.assertTrue(pyproject_path.is_file())
         content = pyproject_path.read_text(encoding="utf-8")
         self.assertIn('name = "scar-audit"', content)
-        self.assertIn('scar-audit = "live_auditor:scar_audit_entrypoint"', content)
+        self.assertIn('license = "MIT"', content)
+        self.assertNotIn("license = {", content)
+        self.assertIn('packages = ["scar_audit"]', content)
+        self.assertNotIn("py-modules", content)
+        self.assertIn('scar-audit = "scar_audit.live_auditor:scar_audit_entrypoint"', content)
+        self.assertIn('scar-audit-jsonl = "scar_audit.cli:main"', content)
 
         # Verify unified entrypoint dispatches `--input` to offline JSONL auditor cleanly.
         records = demo._generate_condition_dataset("verbatim", n_per_class=6, rollouts_per_prompt=3, seed=77)
@@ -958,6 +963,31 @@ class TestLiveAuditorAndPackage(unittest.TestCase):
             )
             self.assertEqual(rc, 0)
             self.assertEqual(len(out_path.read_text(encoding="utf-8").strip().splitlines()), len(records))
+
+    def test_scar_audit_package_namespace_and_shim_identity(self) -> None:
+        import scar_audit
+        import scar_audit.cli as pkg_cli
+        import scar_audit.live_auditor as pkg_live
+        import scar_audit.scar as pkg_scar
+        import scar_audit.structural_axis as pkg_struct
+
+        self.assertEqual(scar_audit.__version__, "0.2.0")
+        # Backward-compatible root shims re-export the exact same classes/functions.
+        self.assertIs(Rollout, pkg_scar.Rollout)
+        self.assertIs(PromptAuditRecord, pkg_scar.PromptAuditRecord)
+        self.assertIs(SCARCalibrator, pkg_scar.SCARCalibrator)
+        self.assertIs(extract_skeleton, pkg_struct.extract_skeleton)
+        self.assertIs(cli.main, pkg_cli.main)
+        self.assertIs(live_auditor.scar_audit_entrypoint, pkg_live.scar_audit_entrypoint)
+
+        # Every package module must remain Python 3.9.6 compatible with future annotations.
+        for py_file in sorted((_LAB_DIR / "scar_audit").glob("*.py")):
+            first_line = py_file.read_text(encoding="utf-8").splitlines()[0].strip()
+            self.assertEqual(
+                first_line,
+                "from __future__ import annotations",
+                msg=f"{py_file.name} missing future annotations header",
+            )
 
 
 if __name__ == "__main__":

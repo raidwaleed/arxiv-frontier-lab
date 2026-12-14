@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,7 @@ name = "bol-opt"
 version = "0.2.0"
 description = "Traveling Light (BOL): Decomposable Weight-Space Bayesian Optimization Layer with LOO Adaptive Inflation and Haar-QR Antipodal Diversity (arXiv:2612.18909)"
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.9"
 dependencies = [
     "numpy>=1.24",
@@ -15,7 +16,7 @@ dependencies = [
 keywords = ["bayesian-optimization", "experimental-design", "thompson-sampling", "random-fourier-features"]
 
 [project.scripts]
-bol-opt = "cli:main"
+bol-opt = "bol_opt.cli:main"
 
 [tool.setuptools]
-py-modules = ["bol", "api", "cli", "benchmark", "demo"]
+packages = ["bol_opt"]

@@ -32,11 +32,11 @@ BOL replaces sequential $O(q N n)$ Kriging-Believer GP batch updates with a **de
 3. **`BOL-AdaptDiv` (Combined Antithetic LOO-Adaptive + Haar-QR Diversity)**
    - Combines Proposition 2 LOO adaptive $c_t$ with symmetric antithetic pair inflation $\tau_{t,2k}^2 = \tau_{t,2k+1}^2 = 1 + c_t k$, guaranteeing exact zero-drift posterior centering ($\frac{1}{q}\sum_b \tilde{w}_{t,b} = \mu_t$ for even $q$).
 
-## Quickstart: Ask/Tell Python API (`api.py`)
+## Quickstart: Ask/Tell Python API (`bol_opt`)
 
 ```python
 import numpy as np
-from api import BOLOptimizer
+from bol_opt import BOLOptimizer
 
 opt = BOLOptimizer(feature_map="rff", variant="adapt_div", noise_std=0.15, seed=0)
 opt.fit(X_init, y_init)
@@ -94,9 +94,8 @@ python3 /Users/a2251/.gemini/antigravity/scratch/arxiv-frontier-lab/06_bol_optim
 
 ## Files
 
-- `bol.py`: Feature maps (Eqs. 5–8), exact Cholesky-stabilized Bayesian linear posterior, LOO hat-matrix residuals, Algorithm 1 decomposable & distributed batch selection, `VanillaBOL`, `BOLAdapt`, `BOLDiv`, `BOLAdaptDiv`, `KrigingBelieverGPBO`, and `RandomSearchOptimizer`.
-- `api.py`: User-facing Ask/Tell API (`BOLOptimizer`, `BatchRecommendation`).
-- `cli.py`: `bol-opt` CLI supporting CSV/JSON candidate pools & observations and JSON/CSV batch output.
-- `pyproject.toml`: PEP 621 package metadata for `bol-opt` with console script `bol-opt = "cli:main"`.
-- `benchmark.py` & `demo.py`: Scenarios A & B benchmarks and JSON-serializable `run_demo() -> dict`.
-- `test_lab.py`: 23 `unittest` tests covering equations, brute-force LOO match, distributed exactness, QR+antipodal geometry, antithetic `BOLAdaptDiv`, Ask/Tell convergence, CLI CSV/JSON round-trips, and demo runtime/contract.
+- `bol_opt/`: Clean PyPI-packaged namespace (`__init__.py`, `bol.py`, `api.py`, `cli.py`, `benchmark.py`) — installs only `bol_opt/` into `site-packages/`.
+- `bol.py`, `api.py`, `cli.py`, `benchmark.py`: Thin backward-compatible top-level re-export shims.
+- `pyproject.toml`: PEP 621 package metadata for `bol-opt` (`license = "MIT"`, `packages = ["bol_opt"]`, `bol-opt = "bol_opt.cli:main"`).
+- `demo.py`: Scenarios A & B runner exposing JSON-serializable `run_demo() -> dict`.
+- `test_lab.py`: 24 `unittest` tests covering equations, brute-force LOO match, distributed exactness, QR+antipodal geometry, antithetic `BOLAdaptDiv`, Ask/Tell convergence, CLI CSV/JSON round-trips, package namespace/wheel hygiene, and demo runtime/contract.

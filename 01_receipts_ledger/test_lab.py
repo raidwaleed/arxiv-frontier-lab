@@ -722,13 +722,30 @@ class TestMCPPersistenceAndSubprocess(unittest.TestCase):
         lab_dir = Path(__file__).resolve().parent
         pyproject_text = (lab_dir / "pyproject.toml").read_text(encoding="utf-8")
         self.assertIn('name = "receipts-mcp"', pyproject_text)
-        self.assertIn('receipts-mcp = "mcp_server:main"', pyproject_text)
+        self.assertIn('license = "MIT"', pyproject_text)
+        self.assertNotIn("license = {", pyproject_text)
+        self.assertIn('packages = ["receipts_mcp"]', pyproject_text)
+        self.assertNotIn("py-modules", pyproject_text)
+        self.assertIn('receipts-mcp = "receipts_mcp.mcp_server:main"', pyproject_text)
 
         cfg = json.loads((lab_dir / "mcp_config.example.json").read_text(encoding="utf-8"))
         self.assertIn("mcpServers", cfg)
         entry = cfg["mcpServers"]["receipts-ledger"]
         self.assertEqual(entry["command"], "receipts-mcp")
         self.assertIn("--storage", entry["args"])
+
+    def test_receipts_mcp_namespace_and_shims_identical(self) -> None:
+        import receipts_mcp
+        import receipts_mcp.ledger as pkg_ledger
+        import receipts_mcp.mcp_server as pkg_mcp
+
+        self.assertIs(ReceiptsLedger, receipts_mcp.ReceiptsLedger)
+        self.assertIs(ReceiptsLedger, pkg_ledger.ReceiptsLedger)
+        self.assertIs(ReceiptsMCPServer, receipts_mcp.ReceiptsMCPServer)
+        self.assertIs(ReceiptsMCPServer, pkg_mcp.ReceiptsMCPServer)
+        self.assertIs(CycleDetectedError, receipts_mcp.CycleDetectedError)
+        self.assertIs(BeliefNotFoundError, receipts_mcp.BeliefNotFoundError)
+        self.assertEqual(receipts_mcp.__version__, ReceiptsMCPServer.SERVER_VERSION)
 
 
 if __name__ == "__main__":
