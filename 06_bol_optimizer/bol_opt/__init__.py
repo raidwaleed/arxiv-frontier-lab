@@ -38,7 +38,7 @@ from .bol import (
     top_k_indices_per_column,
 )
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 
 def __getattr__(name: str) -> Any:

@@ -4,10 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scar-audit"
-version = "0.2.0"
+version = "0.2.1"
 description = "Label-free SCAR (arXiv:2612.18954) + Axis G structural skeleton RL membership inference auditor with live OpenAI/vLLM/Ollama endpoint support."
 readme = "README.md"
 requires-python = ">=3.9"
+authors = [{ name = "Raidh Shaaz Waleed" }]
 license = "MIT"
 dependencies = [
     "numpy>=1.21",
@@ -20,6 +21,13 @@ keywords = [
     "contamination-detection",
     "scar",
 ]
+
+[project.urls]
+Homepage = "https://github.com/raidwaleed/arxiv-frontier-lab"
+Repository = "https://github.com/raidwaleed/arxiv-frontier-lab"
+Source = "https://github.com/raidwaleed/arxiv-frontier-lab/tree/main/02_scar_rl_auditor"
+Issues = "https://github.com/raidwaleed/arxiv-frontier-lab/issues"
+Paper = "https://arxiv.org/abs/2612.18954"
 
 [project.scripts]
 scar-audit = "scar_audit.live_auditor:scar_audit_entrypoint"

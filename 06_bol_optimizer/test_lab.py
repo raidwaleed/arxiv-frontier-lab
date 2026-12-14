@@ -756,7 +756,7 @@ class TestCLIAndPackaging(_BaseLabTest):
         from bol_opt.benchmark import evaluate_optimizer as pkg_evaluate_optimizer
         from bol_opt.cli import main as pkg_cli_main
 
-        self.assertEqual(bol_opt.__version__, "0.2.0")
+        self.assertEqual(bol_opt.__version__, "0.2.1")
         # Top-level backward-compatible shims must resolve to the exact package classes/functions
         self.assertIs(PkgBOLOptimizer, BOLOptimizer)
         self.assertIs(PkgBOLAdaptDiv, BOLAdaptDiv)

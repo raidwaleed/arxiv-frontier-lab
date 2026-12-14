@@ -32,9 +32,9 @@ All 10 labs and the `papers/` verification suite run natively with **zero GPU / 
 ## Five PyPI-Ready Packages (Clean Namespaces, SPDX `MIT`)
 
 ### Live on PyPI
-- **[`receipts-ledger-mcp==0.2.0`](https://pypi.org/project/receipts-ledger-mcp/)** (`pip install receipts-ledger-mcp` | import `receipts_mcp` | CLI `receipts-mcp`) — Zero-dep MCP JSON-RPC 2.0 server with persistent atomic JSON & SQLite `--storage <path>` backend ([`01_receipts_ledger/pyproject.toml`](./01_receipts_ledger/pyproject.toml), [`mcp_config.example.json`](./01_receipts_ledger/mcp_config.example.json)).
-- **[`scar-audit==0.2.0`](https://pypi.org/project/scar-audit/)** (`pip install scar-audit` | import `scar_audit` | CLI `scar-audit`) — Zero-new-dep live OpenAI / vLLM / Ollama `/v1/chat/completions` RL contamination auditor with automatic `blackbox+g` degradation ([`02_scar_rl_auditor/pyproject.toml`](./02_scar_rl_auditor/pyproject.toml), [`live_auditor.py`](./02_scar_rl_auditor/live_auditor.py)).
-- **[`bol-opt==0.2.0`](https://pypi.org/project/bol-opt/)** (`pip install bol-opt` | import `bol_opt` | CLI `bol-opt`) — Clean Ask/Tell `BOLOptimizer` (`vanilla` / `adapt` / `div` / `adapt_div`) + CSV/JSON batch recommendation CLI ([`06_bol_optimizer/pyproject.toml`](./06_bol_optimizer/pyproject.toml)).
+- **[`receipts-ledger-mcp==0.2.1`](https://pypi.org/project/receipts-ledger-mcp/)** (`pip install receipts-ledger-mcp` | import `receipts_mcp` | CLI `receipts-mcp`) — Zero-dep MCP JSON-RPC 2.0 server with persistent atomic JSON & SQLite `--storage <path>` backend ([`01_receipts_ledger/pyproject.toml`](./01_receipts_ledger/pyproject.toml), [`mcp_config.example.json`](./01_receipts_ledger/mcp_config.example.json)).
+- **[`scar-audit==0.2.1`](https://pypi.org/project/scar-audit/)** (`pip install scar-audit` | import `scar_audit` | CLI `scar-audit`) — Zero-new-dep live OpenAI / vLLM / Ollama `/v1/chat/completions` RL contamination auditor with automatic `blackbox+g` degradation ([`02_scar_rl_auditor/pyproject.toml`](./02_scar_rl_auditor/pyproject.toml), [`live_auditor.py`](./02_scar_rl_auditor/live_auditor.py)).
+- **[`bol-opt==0.2.1`](https://pypi.org/project/bol-opt/)** (`pip install bol-opt` | import `bol_opt` | CLI `bol-opt`) — Clean Ask/Tell `BOLOptimizer` (`vanilla` / `adapt` / `div` / `adapt_div`) + CSV/JSON batch recommendation CLI ([`06_bol_optimizer/pyproject.toml`](./06_bol_optimizer/pyproject.toml)).
 
 ```bash
 pip install receipts-ledger-mcp scar-audit bol-opt

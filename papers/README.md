@@ -20,7 +20,7 @@ Two Overleaf- and arXiv-compilable 4-page LaTeX workshop short papers turning th
 
 ### 2. [`06_bol_adapt_div/`](./06_bol_adapt_div/)
 - **Title:** *Self-Calibrated and Antithetic Weight-Space Batch Bayesian Optimization*
-- **Builds on:** Wang & Li ([arXiv:2612.18909](https://arxiv.org/abs/2612.18909), BOL — closing both Appendix~E open problems; companion PyPI package `bol-opt==0.2.0`)
+- **Builds on:** Wang & Li ([arXiv:2612.18909](https://arxiv.org/abs/2612.18909), BOL — closing both Appendix~E open problems; companion PyPI package `bol-opt==0.2.1`)
 - **Files:**
   - [`06_bol_adapt_div/main.tex`](./06_bol_adapt_div/main.tex) & [`references.bib`](./06_bol_adapt_div/references.bib)
   - [`figures/fig1_regret_curves.{svg,png,tex}`](./06_bol_adapt_div/figures/) — Exact 10-round regret trajectories for Scenario~A ($N{=}4000, d{=}24$) and Scenario~B ($N{=}3200, d{=}16$).

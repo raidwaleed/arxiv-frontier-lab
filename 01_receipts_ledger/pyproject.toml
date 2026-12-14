@@ -4,13 +4,21 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "receipts-ledger-mcp"
-version = "0.2.0"
+version = "0.2.1"
 description = "Keep the Receipts: Doyle (1979) Justification Ledger MCP Server for Dialogue Revision (arXiv:2612.18963)"
 readme = "README.md"
 requires-python = ">=3.9"
+authors = [{ name = "Raidh Shaaz Waleed" }]
 license = "MIT"
 keywords = ["mcp", "truth-maintenance-system", "dialogue-revision", "justification-ledger", "llm"]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/raidwaleed/arxiv-frontier-lab"
+Repository = "https://github.com/raidwaleed/arxiv-frontier-lab"
+Source = "https://github.com/raidwaleed/arxiv-frontier-lab/tree/main/01_receipts_ledger"
+Issues = "https://github.com/raidwaleed/arxiv-frontier-lab/issues"
+Paper = "https://arxiv.org/abs/2612.18963"
 
 [project.scripts]
 receipts-mcp = "receipts_mcp.mcp_server:main"

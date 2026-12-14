@@ -4,16 +4,24 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bol-opt"
-version = "0.2.0"
+version = "0.2.1"
 description = "Traveling Light (BOL): Decomposable Weight-Space Bayesian Optimization Layer with LOO Adaptive Inflation and Haar-QR Antipodal Diversity (arXiv:2612.18909)"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.9"
+authors = [{ name = "Raidh Shaaz Waleed" }]
 dependencies = [
     "numpy>=1.24",
     "scipy>=1.10",
 ]
 keywords = ["bayesian-optimization", "experimental-design", "thompson-sampling", "random-fourier-features"]
+
+[project.urls]
+Homepage = "https://github.com/raidwaleed/arxiv-frontier-lab"
+Repository = "https://github.com/raidwaleed/arxiv-frontier-lab"
+Source = "https://github.com/raidwaleed/arxiv-frontier-lab/tree/main/06_bol_optimizer"
+Issues = "https://github.com/raidwaleed/arxiv-frontier-lab/issues"
+Paper = "https://arxiv.org/abs/2612.18909"
 
 [project.scripts]
 bol-opt = "bol_opt.cli:main"

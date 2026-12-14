@@ -971,7 +971,7 @@ class TestLiveAuditorAndPackage(unittest.TestCase):
         import scar_audit.scar as pkg_scar
         import scar_audit.structural_axis as pkg_struct
 
-        self.assertEqual(scar_audit.__version__, "0.2.0")
+        self.assertEqual(scar_audit.__version__, "0.2.1")
         # Backward-compatible root shims re-export the exact same classes/functions.
         self.assertIs(Rollout, pkg_scar.Rollout)
         self.assertIs(PromptAuditRecord, pkg_scar.PromptAuditRecord)

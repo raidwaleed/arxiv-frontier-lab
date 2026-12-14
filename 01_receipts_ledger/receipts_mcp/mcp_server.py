@@ -388,7 +388,7 @@ class ReceiptsMCPServer:
 
     PROTOCOL_VERSION = "2024-11-05"
     SERVER_NAME = "receipts-ledger-mcp"
-    SERVER_VERSION = "0.2.0"
+    SERVER_VERSION = "0.2.1"
 
     def __init__(
         self,
