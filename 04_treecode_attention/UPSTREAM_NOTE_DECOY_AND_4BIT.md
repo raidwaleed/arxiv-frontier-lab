@@ -1,97 +1,81 @@
-# Upstream Technical Note & PR Proposal for `treecode-attention` (arXiv:2612.18616)
+# Lab 04 Technical Note: `ucb_cap = 9.0` Clamping, Planted-Outlier Probes, and 4-Bit P2P in `treecode-attention`
 
-**Target repository:** `gitlab.inria.fr/bramas/treecode-attention`  
-**Paper:** *Treecode Attention: Multipole Far-Field Approximations for Sub-Linear Long-Context LLM Decoding on GPUs* (BIRCH-TC, arXiv:2612.18616)  
-**Topics:**
-1. **Issue / PR #1 (Correctness & Robustness):** Adversarial Decoy-Cluster Mean-Dilution Failure in EVT-MAC ($\beta=2.2$) and a **1-Float-Per-Leaf Adaptive Outlier Guard** Fix
-2. **Issue / PR #2 (Section 7 VRAM Gap):** **4-Bit Asymmetric Per-Leaf Quantized P2P Storage + Cold-Leaf Host Offload**
+**Reference Repository:** `gitlab.inria.fr/bramas/treecode-attention`
+**Reference Paper:** [arXiv:2612.18616](https://arxiv.org/abs/2612.18616) — *Treecode Attention: Multipole Far-Field Approximations for Sub-Linear Long-Context LLM Decoding on GPUs* (Bramas & Flint, 2026)
+**Concise GitLab Issue Draft (`< 400` words, for sending):** [`../runpod/upstream/treecode_ucb_cap_issue.md`](../runpod/upstream/treecode_ucb_cap_issue.md)
+**Full Technical Note (LaTeX):** [`../papers/04_treecode_decoy_guard/main.tex`](../papers/04_treecode_decoy_guard/main.tex)
+**Verified Upstream Patch:** [`../runpod/patches/treecode_outlier_guard.patch`](../runpod/patches/treecode_outlier_guard.patch)
 
 ---
 
-## Part 1: Decoy-Cluster Mean-Dilution Failure Mode & 1-Float Outlier Guard
+## Part 1: Upstream `ucb_cap = 9.0` Clamping & Planted-Outlier Probes
 
-### 1.1 Root Cause Analysis (Samuelson Dilution in BIRCH Leaves)
-In BIRCH-TC, EVT-MAC estimates each leaf's upper-confidence logit from the Gaussian extreme-value heuristic (Eq. 13–14):
-$$s_{\text{ucb}, C} = \tilde{q}^\top \mu_C + \min(\beta \hat{\sigma}_C, \; 9.0), \qquad \beta = 2.2.$$
+### 1.1 Findings on Real `Qwen/Qwen2.5-7B-Instruct` KV Caches (`N = 8192`, RTX 4090)
 
-This bound assumes intra-leaf projections $\tilde{q}^\top k_i$ are roughly sub-Gaussian. However, **both** BIRCH's radius acceptance test and the leaf standard deviation dilute a single needle key inside a low-variance distractor leaf of size $n_C \le 64$ by $1/\sqrt{n_C}$:
+Archived in [`../runpod/runpod_results/treecode_gpu_results.json`](../runpod/runpod_results/treecode_gpu_results.json) (Layers 7, 14, and 21; `895` real diffuse prose leaves total; plus patched Triton `3.4.0` kernel):
 
-- Suppose $n_C - 1$ distractor keys cluster tightly around $\mu_{\text{decoy}}$ (orthogonal to $\tilde{q}$) and 1 needle key sits at $k_{\text{needle}} = \mu_{\text{decoy}} + \Delta u_{\text{needle}}$ with $\tilde{q}^\top \Delta u_{\text{needle}} = \delta > 0$.
-- **BIRCH absorption:** Adding the needle only increases the leaf RMS radius by $\approx \Delta / \sqrt{n_C}$ ($\approx \Delta / 8$ for $n_C = 64$), so BIRCH legitimately absorbs the needle into the decoy leaf without splitting.
-- **Mean & variance dilution:** Inside that leaf, the centroid shifts by only $\delta / n_C$, while the projected standard deviation is $\hat{\sigma}_C \approx \delta \sqrt{n_C - 1} / n_C$. By **Samuelson's inequality**, a single outlier can sit up to
-  $$z_{\max} = \frac{\tilde{q}^\top k_{\text{needle}} - \tilde{q}^\top \mu_C}{\hat{\sigma}_C} \approx \sqrt{n_C - 1} \approx 7.94\sigma \qquad (n_C = 64)$$
-  above the leaf mean — **3.6× beyond** $\beta = 2.2$.
-- **Consequence:** EVT-MAC severely underestimates $s_{\text{ucb}, C}$ and fails to route the decoy leaf to `P2P`. Evaluating the leaf via `p=0` or `p=2` then dilutes the needle value by $1/n_C$, collapsing retrieval accuracy.
-- **Why blanket $\beta = \sqrt{n_{\max}-1}$ is NOT a viable fix:** Raising $\beta$ globally inflates $Z_{\text{tree}}$ across all high-variance diffuse leaves, which simultaneously inflates P2P token traffic (+35% in our benchmark) *and* starves mid-field `p=2` leaves (pushing them down into `p=0` monopole and worsening diffuse prose L2 error!).
+1. **Actionable upstream bug (`ucb_cap = 9.0`):** In `src/birch_treecode.py` (`np.minimum(ucb_beta * sigmas, 9.0)`) and `src/triton_treecode.py` (`tl.minimum(ucb_beta * sigma, 9.0)`), the hardcoded `9.0` cap clamps EVT-MAC routing on real high-norm post-RoPE KV caches where a leaf's centroid-to-outlier logit gap exceeds `9.0` (e.g., `~16` logits on planted decoy leaves, `48–71` logits on planted 5th-PC leaves). On both constructed probes planted into real `Qwen2.5-7B` caches, **both Vanilla (`beta = 2.2`) and blanket Samuelson (`beta = 7.937`) miss on `0/3` layers**.
+2. **Important natural-text caveat:** Across all **`895` unmodified natural prose leaves**, the radial crest factor stays below the gate (`crest_max = 1.535, 2.146, 1.650 < 2.45`), so the guard triggers **`0/895` times** (`+0.00%` P2P overhead, identical outputs to Vanilla; patched Triton `3.4.0` Layer 14 matches Vanilla at `0.002747` Rel-L2, `347.43 us` vs `494.80 us`, `0` triggers across `748.2` mean leaves). Vanilla already retrieves the embedded natural passcode on `3/3` layers. Thus the decoy and 5th-PC failures are **constructed adversarial cases**, not failures observed in natural text. Also note that on unmodified Layer 21 prose, Vanilla has `0.6471` Rel-L2 (which the guard leaves unchanged because it does not trigger on smooth leaves).
 
-### 1.2 Proposed Fix: 1-Float-Per-Leaf Adaptive Outlier-Aware EVT-MAC Guard
-During P2M leaf summary construction, compute the exact max residual norm $r_{\max, C} = \max_{j \in C} \|k_j - \mu_C\|_2$ alongside the RMS leaf radius $R_{\text{rms}, C} = \sqrt{\frac{1}{n_C}\sum_{j \in C} \|k_j - \mu_C\|_2^2}$, and store **a single scalar float per leaf** in the GPU summary tensor:
-$$\kappa_C = \frac{r_{\max, C}}{R_{\text{rms}, C}}, \qquad r_{\max,\text{eff}, C} = \operatorname{clip}\!\left(\frac{\kappa_C - \kappa_0}{0.5}, \; 0, \; 1\right) \cdot r_{\max, C}, \qquad \kappa_0 = 2.45.$$
+### 1.2 Decoupled Log-Space 1-Float Crest-Factor Guard (`birch_tc.py` & `treecode_outlier_guard.patch`)
 
-In the EVT-MAC routing kernel (Eq. 13), replace $\beta \hat{\sigma}_{g, C}$ with the exact Cauchy-Schwarz outlier bound ($\alpha_{\text{out}} = 1.0$):
-$$s_{\text{ucb}, g, C} = \tilde{q}_g^\top \mu_C + \min\left(\max\left(\beta \hat{\sigma}_{g, C}, \; \alpha_{\text{out}} \|\tilde{q}_g\|_2 \cdot r_{\max,\text{eff}, C}\right), \; 9.0\right).$$
+During P2M leaf summary construction, store one extra scalar per leaf (`+2` FP16 bytes/leaf):
+$$\kappa_C = \frac{r_{\max, C}}{R_{\text{rms}, C}}, \qquad r_{\max,\text{eff}, C} = \operatorname{clip}\!\left(\frac{\kappa_C - 2.45}{0.5}, \; 0, \; 1\right) \cdot r_{\max, C}.$$
 
-**Why this works cleanly on GPUs:**
-1. **Zero overhead on normal leaves:** For diffuse anisotropic/Gaussian leaves ($n_C \le 64, d = 64$), the radial crest factor $\kappa_C = r_{\max, C} / R_{\text{rms}, C}$ concentrates in $[1.3, 2.32] < \kappa_0 = 2.45$, so $r_{\max,\text{eff}, C} = 0$ identically — **0% P2P token inflation** and zero distortion to $Z_{\text{tree}}$.
-2. **Surgical detection of decoy leaves (including rank $> r$ outliers):** A 1-in-62 decoy leaf exhibits $\kappa_C \approx 6.04 \gg 2.45$, producing $r_{\max,\text{eff}, C} > 0$. Because $r_{\max, C}$ uses the full residual norm (not truncated to top-$r=4$ eigenvectors $U_C$), the guard even catches needles hidden in the 5th+ principal component where rank-4 $\hat{\sigma}_C = 0$.
-3. **Negligible memory & FLOP cost:** Adds literally **1 FP16 float (+2 bytes) per leaf** (`~0.15%` of leaf summary size; `~0.01%` of KV size) and one scalar FMA per leaf using $\|\tilde{q}_g\|_2$ computed once per query head.
+Raising `ucb_cap` directly inside the shared Gaussian denominator $Z_{\text{tree}}$ can starve normal leaves when a single outlier leaf dominates $Z_{\text{tree}}$. Instead, keep Gaussian EVT-MAC ($Z_{\text{tree}}^{\text{gauss}}$) unperturbed and evaluate crest-flagged leaves (`r_max_eff > 0`) in a separate log-space check with a dedicated `outlier_ucb_cap = 80.0`:
 
 ```python
-# Minimal P2M + EVT-MAC diff (matches birch_tc.py):
 # In P2M leaf summary:
 sq_dists = np.sum(dK * dK, axis=1)
 radius = math.sqrt(max(0.0, float(sq_dists.mean())))
 r_max = math.sqrt(max(0.0, float(sq_dists.max()))) if n > 1 else 0.0
 crest = (r_max / radius) if radius > 1e-12 else 0.0
-r_max_eff = min(1.0, max(0.0, (crest - 2.45) / 0.5)) * r_max  # 1 float stored per leaf
+r_max_eff = min(1.0, max(0.0, (crest - 2.45) / 0.5)) * r_max
 
-# In EVT-MAC routing kernel:
-boost = beta * sigma_hat
-if use_outlier_guard:
-    q_norm = np.linalg.norm(Q_tilde, axis=1, keepdims=True)
-    boost = np.maximum(boost, alpha_out * q_norm * r_max_eff_all[None, :])
-s_ucb = s_mu + np.minimum(boost, 9.0)
+# Decoupled log-space check (never modifies Gaussian Z_tree_gauss):
+b_out = np.minimum(alpha_out * q_norm * r_max_eff_all[None, :], outlier_ucb_cap)
+log_num_out = np.log(leaf_n[None, :]) + (s_mu + b_out)
+out_p2p = (r_max_eff_all[None, :] > 0.0) & ((log_num_out - log_Z_tree_gauss) >= math.log(tau_p2p))
 ```
 
-### 1.3 Verified Empirical Results (`demo.py`, $N=2048, d=64, G=4, M=81$)
+### 1.3 Real-KV (`Qwen2.5-7B`, `N = 8192`) & Synthetic (`demo.py`, `N = 2048`) Tables
 
-| Workload | Method | Rel L2 Error | Cosine Sim | Leaf KL (nats) | P2P Tokens | `p=2` Leaves | Needle P2P Recall |
+**Real `Qwen/Qwen2.5-7B-Instruct` (`runpod/runpod_results/treecode_gpu_results.json`):**
+
+| Layer (`Leaves`) | Natural Prose `crest_max` (`0/895` trig.) | Prose Van./Grd Rel-L2 | Prose 4-Bit Rel-L2 | Planted Decoy Van. / Sam. / Grd Rel-L2 (Hit) | Planted 5th-PC Van. / Sam. / Grd Rel-L2 (Hit) | 4-Bit Offload vs FP16 |
+|---|---:|---:|---:|---|---|---:|
+| Layer 7 (`255`) | `1.535` | `0.0321` | `0.1288` | `0.8569` (`0/1`) / `0.8568` (`0/1`) / `0.0135` (`1/1`) | `1.0173` (`0/1`) / `1.0200` (`0/1`) / `0.0000` (`1/1`) | `4.19x` |
+| Layer 14 (`390`) | `2.146` | `0.0838` | `0.5619` | `0.8380` (`0/1`) / `0.8381` (`0/1`) / `0.0093` (`1/1`) | `1.0280` (`0/1`) / `1.0302` (`0/1`) / `0.0000` (`1/1`) | `2.98x` |
+| Layer 21 (`250`) | `1.650` | `0.6471` | `0.6703` | `0.9460` (`0/1`) / `0.9458` (`0/1`) / `0.0119` (`1/1`) | `1.0045` (`0/1`) / `1.0050` (`0/1`) / `0.0000` (`1/1`) | `4.24x` |
+
+**Synthetic NumPy Reference (`benchmark_results.json`, `N = 2048, d = 64, G = 4, M = 81`):**
+
+| Workload | Method | Rel L2 Error | Cosine Sim | Leaf KL (nats) | P2P Tokens | `p=2` Leaves | Needle Hit |
 |---|---|---:|---:|---:|---:|---:|---:|
-| **(a) Diffuse Prose** | `birch_drop` (Hard Pruning) | `1.41099` | `0.92397` | `13.63207` | `8.43%` | `0.00%` | — |
-| **(a) Diffuse Prose** | `monopole` (`P2P + p=0`) | `0.03881` | `0.99942` | `0.00100` | `8.43%` | `0.00%` | — |
-| **(a) Diffuse Prose** | `birch_tc` (Vanilla $\beta=2.2$) | `0.01849` | `0.99987` | `0.00030` | `8.43%` | `30.56%` | — |
-| **(a) Diffuse Prose** | `samuelson_beta` (Blanket $\beta=7.94$) | `0.02240` | `0.99982` | `0.00031` | `11.39%` (+35%) | `12.76%` | — |
-| **(a) Diffuse Prose** | **`birch_tc_outlier_guard` (Ours)** | **`0.01849`** | **`0.99987`** | **`0.00030`** | **`8.43%` (+0%)** | **`30.56%`** | — |
-| **(b) Standard NIAH** | `birch_tc` / `birch_tc_outlier_guard` | **`0.00572`** | **`1.00000`** | **`0.00026`** | **`0.05%`** | `0.32%` | **`100%`** |
-| **(c) Adversarial Decoy** | `birch_tc` (Vanilla $\beta=2.2$, $z=7.75\sigma$) | `1.04254` | `0.32326` | `2.49765` | `2.64%` | `4.23%` | `0%` |
-| **(c) Adversarial Decoy** | `samuelson_beta` (Blanket $\beta=7.81$) | `0.01459` | `0.99999` | `0.00211` | `5.66%` | `4.23%` | `100%` |
-| **(c) Adversarial Decoy** | **`birch_tc_outlier_guard` (Ours)** | **`0.01787`** | **`0.99999`** | **`0.00286`** | **`5.66%`** | `0.00%` | **`100%`** |
-
-Key takeaways:
-- On **(c) Adversarial Decoy Needle** ($n_C=62$, exact needle mass `0.667`, $z=7.75\sigma$, crest factor `6.04`, $r_{\max,\text{eff}}=3.74$), the 1-float outlier guard lifts P2P recall from **`0%` → `100%`** and cuts Rel L2 by **58×** (`1.04254 → 0.01787`, Cosine Sim `0.323 → 0.99999`).
-- On **(a) Diffuse Prose**, it triggers on `0/81` normal leaves (`+0.00%` P2P overhead), strictly outperforming blanket Samuelson $\beta=\sqrt{n-1}$ in both P2P bandwidth (`8.43%` vs `11.39%`) and Rel L2 (`0.01849` vs `0.02240`).
+| (a) Synthetic Prose | `birch_drop` (Hard Pruning) | `1.41099` | `0.92397` | `13.63207` | `8.43%` | `0.00%` | — |
+| (a) Synthetic Prose | `monopole` (`P2P + p=0`) | `0.03881` | `0.99942` | `0.00100` | `8.43%` | `0.00%` | — |
+| (a) Synthetic Prose | `birch_tc` (Vanilla `beta=2.2`) | `0.01849` | `0.99987` | `0.00030` | `8.43%` | `30.56%` | — |
+| (a) Synthetic Prose | `samuelson_beta` (Blanket `beta=7.35`) | `0.02240` | `0.99982` | `0.00031` | `11.39%` (`+35.1%`) | `12.76%` | — |
+| (a) Synthetic Prose | `birch_tc_outlier_guard` | `0.01849` | `0.99987` | `0.00030` | `8.43%` (`+0.00%`) | `30.56%` | — |
+| (b) Singleton Needle | `birch_tc` / `birch_tc_outlier_guard` | `0.00572` | `1.00000` | `0.00026` | `0.05%` | `0.32%` | `1/1` |
+| (c) Planted Decoy (`z=7.75sigma`) | `birch_tc` (Vanilla `beta=2.2`) | `1.04254` | `0.32326` | `2.49765` | `2.64%` | `4.23%` | `0/1` |
+| (c) Planted Decoy (`z=7.75sigma`) | `samuelson_beta` (`beta=7.81`) | `0.01459` | `0.99999` | `0.00211` | `5.66%` | `4.23%` | `1/1` |
+| (c) Planted Decoy (`z=7.75sigma`) | `birch_tc_outlier_guard` | `0.01455` (`71.7x` lower) | `0.99999` | `0.00222` | `5.66%` | `2.82%` | `1/1` |
 
 ---
 
-## Part 2: Closing Section 7's VRAM Gap via 4-Bit Per-Leaf P2P + Cold-Leaf Offload
+## Part 2: Per-Leaf 4-Bit P2P + Cold-Leaf Offload (Synthetic Gains vs. Real-LLM Caveat)
 
-### 2.1 The Section 7 VRAM Overhead Problem
-Vanilla BIRCH-TC accelerates decode bandwidth by reading raw KV tokens only for routed `P2P` leaves, yet retains full FP16/FP32 raw K/V for *every* leaf in GPU HBM **plus** the P2M spectral summaries ($\mu, \bar{v}, U, \lambda, W_{p2}$). As a result, vanilla BIRCH-TC consumes **`1.200×` FP16** (`1.100×` FP32) VRAM compared to standard dense KV caching (`38.4 MB` vs `32.0 MB` per KV head at 128K context).
+Vanilla BIRCH-TC retains full-precision raw K/V alongside P2M summaries in GPU HBM (`1.200x` FP16 synthetic; `1.15x–1.24x` on `Qwen2.5-7B`). Packing leaf payloads into 4-bit unsigned nibbles (`quant_p2p.py`) and offloading cold leaves projects substantial memory savings:
 
-### 2.2 Proposed Architecture (`quant_p2p.py`)
-1. **Per-Leaf 4-Bit Asymmetric Nibble-Packed P2P Storage:** Because BIRCH already partitions keys into tight metric balls around $\mu_C$, per-leaf per-channel 4-bit asymmetric quantization (`uint8` packing two `[0..15]` nibbles per byte + FP16 scale & zero-point) achieves tight dynamic range without outlier distortion. Leaf summaries remain in FP16/FP32 for exact EVT-MAC routing and `p=0`/`p=2` M2P; only routed `P2P` leaves are unpacked on-the-fly in SRAM/registers.
-2. **Cold-Leaf Host RAM Offload:** Keep all leaf summaries + only hot leaves' 4-bit K/V payloads in GPU VRAM; offload cold leaves' 4-bit payloads to pinned host CPU RAM. At 32 GB/s PCIe, fetching a single cold 4-bit leaf takes only **`~0.07 µs`**.
-
-### 2.3 Verified Accuracy & VRAM Compression (`demo.py`)
-
-| Configuration | Diffuse Prose Rel L2 | Diffuse Leaf KL | VRAM vs FP32 | VRAM vs FP16 | 128K Single KV Head |
+| Configuration (Synthetic `N=2048, d=64`) | Synthetic Prose Rel L2 | Leaf KL | VRAM vs FP32 | VRAM vs FP16 | 128K Single KV Head |
 |---|---:|---:|---:|---:|---:|
-| Standard Dense KV Cache | `0.00000` | `0.00000` | `1.00×` | `1.00×` | `32.0 MB` (FP16) |
-| Vanilla BIRCH-TC (Section 7 gap) | `0.01849` | `0.00030` | `1.100×` (larger) | `1.200×` (larger) | `38.4 MB` |
-| **BIRCH-TC + 4-Bit P2P (All-Resident)** | **`0.01919`** | **`0.00031`** | **`3.78×` smaller** | **`1.89×` smaller** | **`16.9 MB`** |
-| **BIRCH-TC + 4-Bit P2P + Cold Offload (`44.4%` hot)** | **`0.01919`** | **`0.00031`** | **`4.79×` smaller** | **`2.39×` smaller** | **`13.4 MB`** |
+| Standard Dense KV Cache | `0.00000` | `0.00000` | `1.00x` | `1.00x` | `32.00 MB` (FP16) |
+| Vanilla BIRCH-TC | `0.01849` | `0.00030` | `1.10x` larger | `1.20x` larger | `38.39 MB` |
+| 4-Bit P2P (All-Resident) | `0.01919` | `0.00031` | `3.78x` smaller | `1.89x` smaller | `16.92 MB` |
+| 4-Bit P2P + Cold Offload (`44.4%` hot) | `0.01919` | `0.00031` | `4.79x` smaller | `2.39x` smaller | `13.36 MB` (`0.067 us` PCIe @ 32 GB/s) |
 
-*(Raw KV payload alone compresses **`6.08×`** vs FP32 / **`3.04×`** vs FP16; adding the 1-float outlier guard adds only +2 bytes/leaf in FP16 summary memory.)*
+**Important negative real-LLM finding:** On real `Qwen/Qwen2.5-7B-Instruct` caches (`d = 128`), although projected offload VRAM compresses `2.98x–4.24x` vs FP16, heavy-tailed Layer 14 channel outliers stretch leaf-wide 4-bit ranges and degrade natural diffuse Rel-L2 from **`0.0838` to `0.5619`** (CosSim `0.9966 -> 0.8685`). Uniform per-leaf 4-bit is therefore **not adequate on real LLMs** without per-channel/group-wise or sink-aware quantization (as in KIVI / KVQuant).
 
 ---
 

@@ -54,20 +54,20 @@ Run time: **~0.24s** ($N=2048$, $d=64$, $G=4$ GQA heads, $M=81$ leaves).
 - Exact needle mass `0.920`, EVT-MAC P2P recall **`100%`** at **`0.05%`** P2P tokens.
 - `birch_tc` Rel L2 = **`0.00572`** (`birch_tc_4bit_p2p` = **`0.00580`**, CosSim = `1.00000`) vs `birch_drop` Rel L2 = `0.08685` (Leaf KL `1.625`).
 
-### (c) Adversarial Decoy-Cluster Needle & 1-Float Adaptive Outlier Guard
-- Embedding a single needle key inside a tight low-variance decoy leaf ($n_C = 62$) passes BIRCH's radius test via $1/\sqrt{n_C}$ radius dilution, placing the needle at **$z = 7.75\sigma$** inside its leaf (Samuelson bound $\sqrt{n_C - 1} = 7.81\sigma$) — far beyond Gaussian EVT-MAC's $\beta = 2.2$.
-- Although exact SDPA assigns **`0.667`** probability mass to the needle, vanilla EVT-MAC estimates $\max p_{\text{ucb}} = 0.02225 < \tau_{\text{p2p}} = 0.04626$, yielding **`0%` P2P recall** and blowing up Rel L2 to **`1.04254`** (`CosSim = 0.323`) via mean dilution.
-- **Blanket Samuelson ($\beta = \sqrt{n-1}$) hurts normal prose:** It recovers the decoy needle (`100%` recall, Rel L2 `0.01459`), but inflates diffuse prose P2P tokens by **+35%** (`8.43% -> 11.39%`) and degrades diffuse Rel L2 (`0.01849 -> 0.02240`) by starving mid-field `p=2` leaves.
-- **1-Float Adaptive Outlier-Aware EVT-MAC Guard (`use_outlier_guard=True`):** Storing a single gated Cauchy-Schwarz scalar $r_{\max,\text{eff}} = \operatorname{clip}((\kappa - 2.45)/0.5, 0, 1) \cdot r_{\max}$ per leaf (+2 bytes FP16/leaf) restores **`100%` P2P recall** on the decoy needle (**58× lower Rel L2:** `1.04254 -> 0.01787`, `CosSim = 0.99999`), catches needles hidden in the 5th+ principal component ($\hat{\sigma}=0$), and incurs **`+0.00%` P2P overhead** on normal diffuse prose (`8.43%` P2P tokens, `Rel L2 = 0.01849`).
+### (c) Planted Decoy-Cluster Needle & Decoupled 1-Float Outlier Guard
+- Planting a single needle key inside a tight low-variance decoy leaf ($n_C = 62$) passes BIRCH's radius test via $1/\sqrt{n_C}$ radius dilution, placing the needle at **$z = 7.75\sigma$** inside its leaf (Samuelson bound $\sqrt{n_C - 1} = 7.81\sigma$) — beyond Gaussian EVT-MAC's $\beta = 2.2$.
+- Although exact SDPA assigns **`0.667`** probability mass to the needle, vanilla EVT-MAC estimates $\max p_{\text{ucb}} = 0.02225 < \tau_{\text{p2p}} = 0.04626$, missing the leaf (`0/1` hit) and blowing up Rel L2 to **`1.04254`** (`CosSim = 0.323`) via mean dilution.
+- **Blanket Samuelson ($\beta = \sqrt{n-1}$) hurts synthetic diffuse prose and still fails on real `Qwen2.5-7B` due to `ucb_cap = 9.0`:** On synthetic prose, it inflates P2P tokens by **+35.1%** (`8.43% -> 11.39%`) and degrades diffuse Rel L2 (`0.01849 -> 0.02240`); on real high-norm `Qwen2.5-7B` caches, Eq. (13)'s hardcoded `ucb_cap = 9.0` causes even blanket Samuelson to miss `0/3` layers on planted decoy and 5th-PC probes.
+- **Decoupled Log-Space 1-Float Outlier Guard (`use_outlier_guard=True`):** Storing a single gated radial crest-factor scalar $r_{\max,\text{eff}} = \operatorname{clip}((\kappa - 2.45)/0.5, 0, 1) \cdot r_{\max}$ per leaf (+2 bytes FP16/leaf) and evaluating outlier promotion in log space against uncorrupted $Z_{\text{tree}}^{\text{gauss}}$ (`outlier_ucb_cap = 80.0`) recovers the planted synthetic decoy (`1/1` hit, **71.7× lower Rel L2:** `1.04254 -> 0.01455`, `CosSim = 0.99999`), catches planted 5th-PC needles ($\hat{\sigma}=0$), and incurs **`+0.00%` P2P overhead** on diffuse prose (`0/81` synthetic leaves, `0/895` real `Qwen2.5-7B` natural prose leaves). Note that on real `Qwen2.5-7B` Layer 14 prose, uniform per-leaf 4-bit degrades Rel L2 (`0.0838 -> 0.5619`), motivating per-channel/group-wise 4-bit quantization.
 
-See [`UPSTREAM_NOTE_DECOY_AND_4BIT.md`](UPSTREAM_NOTE_DECOY_AND_4BIT.md) for the GitLab-ready technical issue/PR note targeting `gitlab.inria.fr/bramas/treecode-attention`.
+See [`UPSTREAM_NOTE_DECOY_AND_4BIT.md`](UPSTREAM_NOTE_DECOY_AND_4BIT.md) for the lab technical note and [`../runpod/upstream/treecode_ucb_cap_issue.md`](../runpod/upstream/treecode_ucb_cap_issue.md) for the `<400`-word GitLab issue draft targeting `gitlab.inria.fr/bramas/treecode-attention`.
 
 ---
 
 ## Usage
 
 ```bash
-# Run full unittest suite (22 tests)
+# Run full unittest suite (23 tests)
 python3 -m unittest discover -s /Users/a2251/.gemini/antigravity/scratch/arxiv-frontier-lab/04_treecode_attention -v
 
 # Run all benchmarks and print summary tables

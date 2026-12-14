@@ -1,0 +1,159 @@
+name: Publish PyPI Packages (Trusted Publishing)
+
+# Manual trigger only: pushing commits to main never uploads to PyPI.
+# Configure Trusted Publishers once on https://pypi.org/manage/account/publishing/
+# for each package (receipts-ledger-mcp, scar-audit, bol-opt):
+#   Owner: raidwaleed
+#   Repository: arxiv-frontier-lab
+#   Workflow filename: publish-pypi.yml
+#   Environment name: pypi (or testpypi for TestPyPI)
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: "Package to build / publish"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - receipts-ledger-mcp
+          - scar-audit
+          - bol-opt
+      target:
+        description: "Build-only dry-run, TestPyPI, or PyPI"
+        required: true
+        default: "dry-run"
+        type: choice
+        options:
+          - dry-run
+          - testpypi
+          - pypi
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test and build dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install numpy scipy cryptography pillow build twine
+
+      - name: Run full unittest suite before building
+        run: python3 run_all_tests.py
+
+      - name: Build sdist and wheel distributions
+        env:
+          SELECTED_PACKAGE: ${{ inputs.package }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist_release
+          build_one() {
+            local pkg_name="$1"
+            local pkg_dir="$2"
+            if [[ "${SELECTED_PACKAGE}" == "all" || "${SELECTED_PACKAGE}" == "${pkg_name}" ]]; then
+              echo "=== Building ${pkg_name} from ${pkg_dir} ==="
+              mkdir -p "dist_release/${pkg_name}"
+              python3 -m build --outdir "dist_release/${pkg_name}" "${pkg_dir}"
+              twine check --strict "dist_release/${pkg_name}"/*
+            fi
+          }
+          build_one "receipts-ledger-mcp" "01_receipts_ledger"
+          build_one "scar-audit" "02_scar_rl_auditor"
+          build_one "bol-opt" "06_bol_optimizer"
+
+      - name: Upload built distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: pypi-dists
+          path: dist_release/
+          if-no-files-found: error
+
+  publish-testpypi:
+    needs: test-and-build
+    if: ${{ inputs.target == 'testpypi' }}
+    runs-on: ubuntu-24.04
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/
+    permissions:
+      id-token: write
+    steps:
+      - name: Download built distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: pypi-dists
+          path: dist_release/
+
+      - name: Publish receipts-ledger-mcp to TestPyPI
+        if: ${{ inputs.package == 'all' || inputs.package == 'receipts-ledger-mcp' }}
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          packages-dir: dist_release/receipts-ledger-mcp
+          skip-existing: true
+
+      - name: Publish scar-audit to TestPyPI
+        if: ${{ inputs.package == 'all' || inputs.package == 'scar-audit' }}
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          packages-dir: dist_release/scar-audit
+          skip-existing: true
+
+      - name: Publish bol-opt to TestPyPI
+        if: ${{ inputs.package == 'all' || inputs.package == 'bol-opt' }}
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          packages-dir: dist_release/bol-opt
+          skip-existing: true
+
+  publish-pypi:
+    needs: test-and-build
+    if: ${{ inputs.target == 'pypi' }}
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/
+    permissions:
+      id-token: write
+    steps:
+      - name: Download built distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: pypi-dists
+          path: dist_release/
+
+      - name: Publish receipts-ledger-mcp to PyPI
+        if: ${{ inputs.package == 'all' || inputs.package == 'receipts-ledger-mcp' }}
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist_release/receipts-ledger-mcp
+          skip-existing: true
+
+      - name: Publish scar-audit to PyPI
+        if: ${{ inputs.package == 'all' || inputs.package == 'scar-audit' }}
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist_release/scar-audit
+          skip-existing: true
+
+      - name: Publish bol-opt to PyPI
+        if: ${{ inputs.package == 'all' || inputs.package == 'bol-opt' }}
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist_release/bol-opt
+          skip-existing: true
