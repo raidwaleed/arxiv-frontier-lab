@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quantum-audit"
+version = "0.1.0"
+description = "Quantum Speedup Reality-Checker: Two-Stage Size-Precision Admissibility Criterion for Quantum Linear Solvers (arXiv:2612.18831)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+dependencies = []
+keywords = [
+    "quantum-computing",
+    "quantum-linear-solvers",
+    "quantum-advantage",
+    "resource-estimation",
+    "admissibility-criterion",
+]
+
+[project.scripts]
+quantum-audit = "quantum_audit.cli:main"
+
+[tool.setuptools]
+packages = ["quantum_audit"]

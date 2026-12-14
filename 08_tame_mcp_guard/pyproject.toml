@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tame-mcp-guard"
+version = "0.1.0"
+description = "TAME: Contract-Based, Ontology-Grounded, Cryptographically Signed and Chaos-Verified MCP Governance Proxy for LLM Agents (arXiv:2612.18321)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+keywords = [
+    "mcp",
+    "ai-governance",
+    "agent-contract-ontology",
+    "reference-monitor",
+    "ed25519",
+    "model-checking",
+    "taint-tracking",
+]
+dependencies = [
+    "cryptography>=41.0",
+]
+
+[project.scripts]
+tame-mcp-guard = "tame_mcp_guard.mcp_proxy:main"
+
+[tool.setuptools]
+packages = ["tame_mcp_guard"]

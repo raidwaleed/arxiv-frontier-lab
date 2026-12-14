@@ -26,17 +26,19 @@ jobs:
       - name: Install runtime dependencies
         run: |
           python3 -m pip install --upgrade pip
-          python3 -m pip install numpy scipy cryptography
+          python3 -m pip install numpy scipy cryptography pillow
 
-      - name: Run unified unittest suite (all 6 labs)
+      - name: Run unified unittest suite (all 10 labs + papers/)
         run: python3 run_all_tests.py
 
-      - name: Run unified cross-paper demo suite
+      - name: Run unified cross-paper demo suite & regenerate figures
         run: python3 run_all_demos.py
 
-      - name: Smoke-test Phase 2 harnesses & verification scripts
+      - name: Smoke-test packages, harnesses & verification scripts
         run: |
           python3 01_receipts_ledger/mcp_server.py --version
           python3 03_visual_kv_evictor/ablation_question_first.py --dry-run --model-family all
           python3 05_pqp2p_vpn/udp_harness.py
           bash 05_pqp2p_vpn/verify_proverif.sh --symbolic-only
+          PYTHONPATH=08_tame_mcp_guard python3 -m tame_mcp_guard --version
+          PYTHONPATH=10_quantum_reality_checker python3 -m quantum_audit.cli --catalog --json >/dev/null

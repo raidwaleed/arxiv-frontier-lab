@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480">
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<style>text { font-family: Arial, Helvetica, sans-serif; }</style>
+<rect x="90" y="62" width="470" height="328" fill="#FAFBFD" stroke="#2D343C" stroke-width="1.2"/>
+<text x="325.0" y="46" text-anchor="middle" font-size="15" font-weight="bold" fill="#1B365D">(a) 128K Context VRAM per KV Head (MB)</text>
+<rect x="680" y="62" width="480" height="328" fill="#FAFBFD" stroke="#2D343C" stroke-width="1.2"/>
+<text x="920.0" y="46" text-anchor="middle" font-size="15" font-weight="bold" fill="#1B365D">(b) VRAM Compression Ratio vs. Dense KV</text>
+<line x1="90" y1="390.0" x2="560" y2="390.0" stroke="#E4E8ED" stroke-dasharray="4,3"/>
+<text x="82" y="394.0" text-anchor="end" font-size="11" fill="#2D343C">0</text>
+<line x1="90" y1="318.7" x2="560" y2="318.7" stroke="#E4E8ED" stroke-dasharray="4,3"/>
+<text x="82" y="322.7" text-anchor="end" font-size="11" fill="#2D343C">10</text>
+<line x1="90" y1="247.4" x2="560" y2="247.4" stroke="#E4E8ED" stroke-dasharray="4,3"/>
+<text x="82" y="251.4" text-anchor="end" font-size="11" fill="#2D343C">20</text>
+<line x1="90" y1="176.1" x2="560" y2="176.1" stroke="#E4E8ED" stroke-dasharray="4,3"/>
+<text x="82" y="180.1" text-anchor="end" font-size="11" fill="#2D343C">30</text>
+<line x1="90" y1="104.8" x2="560" y2="104.8" stroke="#E4E8ED" stroke-dasharray="4,3"/>
+<text x="82" y="108.8" text-anchor="end" font-size="11" fill="#2D343C">40</text>
+<text x="28" y="226.0" text-anchor="middle" font-size="12" font-weight="bold" fill="#2D343C" transform="rotate(-90 28 226.0)">GPU VRAM (MB, 128K 1 KV Head)</text>
+<rect x="126.8" y="161.8" width="58" height="228.2" fill="#0072B2" stroke="#2D343C" stroke-width="0.9"/>
+<text x="155.8" y="155.8" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#2D343C">32.0 MB</text>
+<text x="155.8" y="408" text-anchor="middle" font-size="11" fill="#2D343C">Dense</text>
+<text x="155.8" y="422" text-anchor="middle" font-size="11" fill="#2D343C">FP16</text>
+<rect x="239.6" y="161.8" width="58" height="228.2" fill="#0072B2" stroke="#2D343C" stroke-width="0.9"/>
+<rect x="239.6" y="116.3" width="58" height="45.5" fill="#E69F00" stroke="#2D343C" stroke-width="0.9"/>
+<text x="268.6" y="110.3" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#C02A2A">38.4 MB</text>
+<text x="268.6" y="408" text-anchor="middle" font-size="11" fill="#2D343C">Vanilla</text>
+<text x="268.6" y="422" text-anchor="middle" font-size="11" fill="#2D343C">BIRCH-TC</text>
+<rect x="352.4" y="314.9" width="58" height="75.1" fill="#0072B2" stroke="#2D343C" stroke-width="0.9"/>
+<rect x="352.4" y="269.4" width="58" height="45.5" fill="#E69F00" stroke="#2D343C" stroke-width="0.9"/>
+<text x="381.4" y="263.4" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#008080">16.9 MB</text>
+<text x="381.4" y="408" text-anchor="middle" font-size="11" fill="#2D343C">4-Bit P2P</text>
+<text x="381.4" y="422" text-anchor="middle" font-size="11" fill="#2D343C">All-Res.</text>
+<rect x="465.2" y="340.3" width="58" height="49.7" fill="#0072B2" stroke="#2D343C" stroke-width="0.9"/>
+<rect x="465.2" y="294.7" width="58" height="45.5" fill="#E69F00" stroke="#2D343C" stroke-width="0.9"/>
+<text x="494.2" y="288.7" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#009E73">13.4 MB</text>
+<text x="494.2" y="408" text-anchor="middle" font-size="11" fill="#2D343C">4-Bit P2P</text>
+<text x="494.2" y="422" text-anchor="middle" font-size="11" fill="#2D343C">+ Offload</text>
+<rect x="364" y="74" width="186" height="46" fill="#FFFFFF" fill-opacity="0.92" stroke="#CCCCCC"/>
+<rect x="372" y="84" width="12" height="10" fill="#0072B2"/>
+<text x="390" y="93" font-size="10.5" fill="#2D343C">Resident KV Payload</text>
+<rect x="372" y="103" width="12" height="10" fill="#E69F00"/>
+<text x="390" y="112" font-size="10.5" fill="#2D343C">FP16 P2M Summaries</text>
+<line x1="680" y1="390.0" x2="1160" y2="390.0" stroke="#E4E8ED" stroke-width="1.0" stroke-dasharray="5,3"/>
+<text x="672" y="394.0" text-anchor="end" font-size="11" fill="#2D343C">0x</text>
+<line x1="680" y1="331.4" x2="1160" y2="331.4" stroke="#5C6670" stroke-width="1.5" stroke-dasharray="5,3"/>
+<text x="672" y="335.4" text-anchor="end" font-size="11" fill="#2D343C">1x</text>
+<line x1="680" y1="272.9" x2="1160" y2="272.9" stroke="#E4E8ED" stroke-width="1.0" stroke-dasharray="5,3"/>
+<text x="672" y="276.9" text-anchor="end" font-size="11" fill="#2D343C">2x</text>
+<line x1="680" y1="214.3" x2="1160" y2="214.3" stroke="#E4E8ED" stroke-width="1.0" stroke-dasharray="5,3"/>
+<text x="672" y="218.3" text-anchor="end" font-size="11" fill="#2D343C">3x</text>
+<line x1="680" y1="155.7" x2="1160" y2="155.7" stroke="#E4E8ED" stroke-width="1.0" stroke-dasharray="5,3"/>
+<text x="672" y="159.7" text-anchor="end" font-size="11" fill="#2D343C">4x</text>
+<line x1="680" y1="97.1" x2="1160" y2="97.1" stroke="#E4E8ED" stroke-width="1.0" stroke-dasharray="5,3"/>
+<text x="672" y="101.1" text-anchor="end" font-size="11" fill="#2D343C">5x</text>
+<text x="615" y="226.0" text-anchor="middle" font-size="12" font-weight="bold" fill="#2D343C" transform="rotate(-90 615 226.0)">Compression Ratio (higher is better)</text>
+<rect x="727.0" y="341.2" width="46" height="48.8" fill="#008080" stroke="#2D343C" stroke-width="0.9"/>
+<text x="750.0" y="359.2" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#FFFFFF">0.83x</text>
+<rect x="779.0" y="336.7" width="46" height="53.3" fill="#1B365D" stroke="#2D343C" stroke-width="0.9"/>
+<text x="802.0" y="354.7" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#FFFFFF">0.91x</text>
+<text x="776.0" y="408" text-anchor="middle" font-size="11" fill="#2D343C">Vanilla</text>
+<text x="776.0" y="422" text-anchor="middle" font-size="11" fill="#2D343C">BIRCH-TC</text>
+<rect x="871.0" y="279.2" width="46" height="110.8" fill="#008080" stroke="#2D343C" stroke-width="0.9"/>
+<text x="894.0" y="274.2" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#2D343C">1.89x</text>
+<rect x="923.0" y="168.4" width="46" height="221.6" fill="#1B365D" stroke="#2D343C" stroke-width="0.9"/>
+<text x="946.0" y="163.4" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#2D343C">3.78x</text>
+<text x="920.0" y="408" text-anchor="middle" font-size="11" fill="#2D343C">4-Bit P2P</text>
+<text x="920.0" y="422" text-anchor="middle" font-size="11" fill="#2D343C">All-Res.</text>
+<rect x="1015.0" y="249.8" width="46" height="140.2" fill="#008080" stroke="#2D343C" stroke-width="0.9"/>
+<text x="1038.0" y="244.8" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#2D343C">2.39x</text>
+<rect x="1067.0" y="109.5" width="46" height="280.5" fill="#1B365D" stroke="#2D343C" stroke-width="0.9"/>
+<text x="1090.0" y="104.5" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#2D343C">4.79x</text>
+<text x="1064.0" y="408" text-anchor="middle" font-size="11" fill="#2D343C">4-Bit P2P</text>
+<text x="1064.0" y="422" text-anchor="middle" font-size="11" fill="#2D343C">+ Offload</text>
+<rect x="694" y="74" width="166" height="46" fill="#FFFFFF" fill-opacity="0.92" stroke="#CCCCCC"/>
+<rect x="702" y="84" width="12" height="10" fill="#008080"/>
+<text x="720" y="93" font-size="10.5" fill="#2D343C">vs. Dense FP16 KV</text>
+<rect x="702" y="103" width="12" height="10" fill="#1B365D"/>
+<text x="720" y="112" font-size="10.5" fill="#2D343C">vs. Dense FP32 KV</text>
+<text x="920.0" y="442" text-anchor="middle" font-size="10.5" fill="#5C6670">Diffuse Prose Rel L2: Vanilla 0.01849 vs. 4-Bit P2P 0.01919 (Δ=+0.00070)</text>
+</svg>

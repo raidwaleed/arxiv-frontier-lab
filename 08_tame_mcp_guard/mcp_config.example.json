@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "tame-mcp-guard-demo": {
+      "command": "tame-mcp-guard",
+      "args": ["--demo-server", "--audit-log", "~/.tame-mcp-guard/audit.jsonl"],
+      "env": {}
+    }
+  }
+}

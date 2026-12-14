@@ -1,0 +1,220 @@
+{
+  "04_treecode_fifth_pc": {
+    "seed": 777,
+    "num_tokens": 664,
+    "num_leaves": 13,
+    "needle_leaf_size": 64,
+    "needle_leaf_radius": 1.1584902284331102,
+    "needle_leaf_r_max": 3.740625,
+    "needle_leaf_crest_factor": 3.2288791982814544,
+    "needle_leaf_r_max_eff": 3.740625,
+    "exact_needle_mass": 0.9338994486337462,
+    "rank4_sigma_hat_sq": 1.0763624224326884e-29,
+    "vanilla_p2p_recall": 0.0,
+    "vanilla_rel_l2": 0.9984792184721132,
+    "vanilla_cosine_sim": 0.05512983419048536,
+    "samuelson_p2p_recall": 0.0,
+    "samuelson_rel_l2": 0.9984792184721132,
+    "samuelson_cosine_sim": 0.05512983419048536,
+    "outlier_guard_p2p_recall": 1.0,
+    "outlier_guard_rel_l2": 0.008153892884777431,
+    "outlier_guard_cosine_sim": 0.9999980541232626,
+    "diffuse_crest_min": 1.0,
+    "diffuse_crest_max": 2.3158692872914326,
+    "diffuse_crest_mean": 1.58374094499899,
+    "diffuse_leaves_gt1": 67
+  },
+  "06_bol_multiseed": {
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "scenario_a": {
+      "Random Search": {
+        "regret_mean": 1.1827763462173029,
+        "regret_std": 1.0173053455290193,
+        "regret_per_seed": [
+          0.2153956042255869,
+          1.9341010204615858,
+          2.795787184944409,
+          0.2644225384213117,
+          0.7041753830336215
+        ],
+        "diversity_mean": 3.7749536842523774,
+        "mean_c_t": null,
+        "zero_regret_hits": 0,
+        "num_seeds": 5
+      },
+      "GP-BO (Kriging Believer)": {
+        "regret_mean": 1.1936645890250173,
+        "regret_std": 0.977406224905726,
+        "regret_per_seed": [
+          1.1188618978864322,
+          2.1084946516411978,
+          0.0,
+          0.2644225384213117,
+          2.4765438571761447
+        ],
+        "diversity_mean": 3.091672619920011,
+        "mean_c_t": null,
+        "zero_regret_hits": 1,
+        "num_seeds": 5
+      },
+      "Vanilla BOL (c=0.5)": {
+        "regret_mean": 1.0849732073138667,
+        "regret_std": 0.8040294405074188,
+        "regret_per_seed": [
+          1.1038900700289789,
+          2.1084946516411978,
+          1.8361321225805405,
+          0.2644225384213117,
+          0.11192665389730472
+        ],
+        "diversity_mean": 3.6976769085466197,
+        "mean_c_t": 0.5,
+        "zero_regret_hits": 0,
+        "num_seeds": 5
+      },
+      "BOL-Adapt": {
+        "regret_mean": 1.5842948247053859,
+        "regret_std": 0.9986644073465761,
+        "regret_per_seed": [
+          1.1188618978864322,
+          2.962393807925553,
+          0.0,
+          1.6599787773528463,
+          2.1802396403620983
+        ],
+        "diversity_mean": 4.187638460206207,
+        "mean_c_t": 9.008258770636555,
+        "zero_regret_hits": 1,
+        "num_seeds": 5
+      },
+      "BOL-Div": {
+        "regret_mean": 0.7650777304106501,
+        "regret_std": 0.8760486976314866,
+        "regret_per_seed": [
+          1.1188618978864322,
+          2.3301775618482017,
+          0.0,
+          0.2644225384213117,
+          0.11192665389730472
+        ],
+        "diversity_mean": 3.7142395882296784,
+        "mean_c_t": 0.5,
+        "zero_regret_hits": 1,
+        "num_seeds": 5
+      },
+      "BOL-AdaptDiv": {
+        "regret_mean": 0.8236607187224483,
+        "regret_std": 0.9069953992144892,
+        "regret_per_seed": [
+          1.4117768394454226,
+          2.3301775618482017,
+          0.0,
+          0.2644225384213117,
+          0.11192665389730472
+        ],
+        "diversity_mean": 4.13268274597346,
+        "mean_c_t": 8.692869124356303,
+        "zero_regret_hits": 1,
+        "num_seeds": 5
+      }
+    },
+    "scenario_b": {
+      "Random Search": {
+        "regret_mean": 1.0013449299227086,
+        "regret_std": 0.5333639273435621,
+        "regret_per_seed": [
+          0.6333129590907429,
+          1.0639211966344702,
+          1.3234682125008699,
+          1.7608391686342135,
+          0.2251831127532462
+        ],
+        "diversity_mean": 3.5160011328844107,
+        "mean_c_t": null,
+        "zero_regret_hits": 0,
+        "num_seeds": 5
+      },
+      "GP-BO (Kriging Believer)": {
+        "regret_mean": 2.7517059287689856,
+        "regret_std": 0.1548911312030848,
+        "regret_per_seed": [
+          2.794827016398849,
+          2.823433768582536,
+          2.445615471424971,
+          2.825258934796746,
+          2.8693944526418242
+        ],
+        "diversity_mean": 3.4391992081583247,
+        "mean_c_t": null,
+        "zero_regret_hits": 0,
+        "num_seeds": 5
+      },
+      "Vanilla BOL (c=0.1)": {
+        "regret_mean": 2.6361097776138784,
+        "regret_std": 0.15703522543995885,
+        "regret_per_seed": [
+          2.794827016398849,
+          2.7751124888544716,
+          2.365573206604996,
+          2.5713913327591142,
+          2.673644843451961
+        ],
+        "diversity_mean": 1.8055274561375074,
+        "mean_c_t": 0.1,
+        "zero_regret_hits": 0,
+        "num_seeds": 5
+      },
+      "BOL-Adapt": {
+        "regret_mean": 0.6162992962977722,
+        "regret_std": 0.9818389614449986,
+        "regret_per_seed": [
+          0.0,
+          0.05354605751426167,
+          0.23137597846223912,
+          2.5713913327591142,
+          0.2251831127532462
+        ],
+        "diversity_mean": 2.8617224034760893,
+        "mean_c_t": 7.702165132403155,
+        "zero_regret_hits": 1,
+        "num_seeds": 5
+      },
+      "BOL-Div": {
+        "regret_mean": 1.5221218765632143,
+        "regret_std": 1.2467631447353418,
+        "regret_per_seed": [
+          0.0,
+          0.0,
+          2.365573206604996,
+          2.5713913327591142,
+          2.673644843451961
+        ],
+        "diversity_mean": 2.0467815623763626,
+        "mean_c_t": 0.5,
+        "zero_regret_hits": 2,
+        "num_seeds": 5
+      },
+      "BOL-AdaptDiv": {
+        "regret_mean": 0.319905840524339,
+        "regret_std": 0.639811681048678,
+        "regret_per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          1.599529202621695,
+          0.0
+        ],
+        "diversity_mean": 2.5620307389980397,
+        "mean_c_t": 7.556229256483531,
+        "zero_regret_hits": 4,
+        "num_seeds": 5
+      }
+    }
+  }
+}

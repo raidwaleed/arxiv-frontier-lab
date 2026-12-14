@@ -1,0 +1,300 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[margin=0.70in,columnsep=0.24in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{times}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepgfplotslibrary{groupplots}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,citecolor=blue!55!black,linkcolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
+\usepackage{titlesec}
+
+\titlespacing*{\section}{0pt}{7pt plus 2pt minus 1pt}{3pt plus 1pt}
+\titlespacing*{\subsection}{0pt}{5pt plus 1pt minus 1pt}{2pt plus 1pt}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.5em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.5em}{}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{4pt}
+\setlength{\belowcaptionskip}{2pt}
+
+\title{\vspace{-1.1em}\textbf{Mind the Outlier Leaf: Adversarial Decoy-Cluster Mean Dilution and 4-Bit P2P Compression in Multipole Treecode Attention}}
+
+\author{
+  arXiv Frontier Lab \\
+  \small\texttt{Companion Technical Report extending Bramas \& Flint (arXiv:2612.18616)}
+}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Multipole Treecode Attention (\textsc{BIRCH-TC}; \citet{bramas2026treecode}) accelerates long-context Transformer decoding by organizing the KV cache into BIRCH metric leaves, evaluating far-field leaves via rank-$r$ Stein-tilted multipole expansions, and routing near-field leaves to exact particle-to-particle (\texttt{P2P}) evaluation via an Extreme-Value-Theory Multipole Acceptance Criterion (\textsc{EVT-MAC}, $\beta{=}2.2$).
+We identify and resolve two structural gaps in \textsc{BIRCH-TC}.
+First, we prove via the parallel-axis radius identity and \citeauthor{samuelson1968deviant}'s extremal inequality that a single needle key embedded in a tight $n$-token decoy cluster is absorbed by BIRCH via $1/\sqrt{n}$ radius dilution and sits up to $z_{\max}{=}\sqrt{n{-}1}$ standard deviations above its leaf centroid ($z{=}7.75\sigma{>}2.2$ for $n{=}62$), causing \textsc{EVT-MAC} to suffer \textbf{0\% \texttt{P2P} recall} and \textbf{1.04254} relative $L_2$ error.
+Worse, if the needle lies orthogonal to the leaf's top-$r{=}4$ eigenvectors ($\hat{\sigma}{=}0$), even blanket Samuelson inflation ($\beta{=}\sqrt{n{-}1}$) fails while bloating diffuse prose \texttt{P2P} traffic by \textbf{+35.1\%}.
+We introduce a \textbf{1-float-per-leaf radial crest-factor outlier guard} ($r_{\max,\mathrm{eff}}{=}\operatorname{clip}((\kappa{-}2.45)/0.5,0,1)\,r_{\max}$; $+2$ FP16 bytes/leaf) that restores \textbf{100\% \texttt{P2P} recall} on both high-$z$ decoy needles (cutting Rel.\ $L_2$ \textbf{58.3$\times$} to $0.01787$) and 5th-PC hidden needles ($0.99848 \to 0.00815$) with \textbf{+0.00\%} diffuse \texttt{P2P} overhead.
+Second, to close \citet{bramas2026treecode}'s Section~7 VRAM overhead ($1.200\times$ FP16), we pair FP16 leaf summaries with \textbf{per-leaf 4-bit asymmetric nibble-packed \texttt{P2P} storage and cold-leaf host offload}, achieving \textbf{2.39$\times$ FP16} (\textbf{4.79$\times$ FP32}) VRAM compression ($32.0 \to 13.36$\,MB per 128K KV head) at only $+0.00070$ diffuse Rel.\ $L_2$ delta ($0.01849 \to 0.01919$).
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Autoregressive long-context decoding in modern LLMs \citep{vaswani2017attention,ainslie2023gqa,grattafiori2024llama3,qwen2025qwen25} is memory-bandwidth bound by scanning the full KV cache at every step \citep{dao2022flashattention}.
+Hard token-eviction and sparse page-selection heuristics \citep{xiao2024streamingllm,tang2024quest} drop unvisited keys altogether, discarding diffuse far-field attention mass.
+Inspired by $N$-body treecodes \citep{barnes1986hierarchical,greengard1987fast}, \citet{bramas2026treecode} proposed \textsc{BIRCH-TC}, which clusters keys online via a BIRCH CF-tree \citep{zhang1996birch} into bounded leaves ($n_C{\le}64$), builds rank-$r{=}4$ spectral summaries (P2M), and dispatches each leaf via zero-sort \textsc{EVT-MAC} routing into three tiers: exact \texttt{P2P} near-field, Stein-tilted quadrupole ($p{=}2$) mid-field \citep{stein1981estimation}, and monopole ($p{=}0$) far-field.
+
+Despite strong accuracy on diffuse prose and standard Needle-in-a-Haystack (NIAH) \citep{kamradt2023niah}, our analysis uncovers two critical gaps:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Adversarial Decoy-Cluster Mean Dilution:} Because \textsc{EVT-MAC} assumes roughly sub-Gaussian intra-leaf logits ($\beta{=}2.2$) projected onto only the top-$r{=}4$ eigenvectors, a single needle absorbed into a tight distractor cluster suffers severe mean and variance dilution. We formalize this mechanism via Samuelson's inequality (Theorem~\ref{thm:samuelson}) and resolve it surgically with a \textbf{1-float-per-leaf radial crest-factor guard} (Proposition~\ref{prop:guard}).
+  \item \textbf{Section~7 VRAM Overhead:} Vanilla \textsc{BIRCH-TC} retains full-precision raw K/V alongside P2M summaries in GPU HBM, increasing VRAM by $1.200\times$ vs.\ dense FP16 ($38.39$\,MB vs.\ $32.00$\,MB per 128K KV head). Exploiting the tight metric balls already formed by BIRCH, we introduce \textbf{4-bit asymmetric per-leaf \texttt{P2P} quantization with cold-leaf host offload}, turning a $1.20\times$ penalty into \textbf{2.39$\times$ FP16} (\textbf{4.79$\times$ FP32}) VRAM compression.
+\end{enumerate}
+
+\section{Background: BIRCH-TC and EVT-MAC}
+\label{sec:bg}
+
+Given keys $K{\in}\mathbb{R}^{N\times d}$, values $V{\in}\mathbb{R}^{N\times d_v}$, and a GQA query group $Q{\in}\mathbb{R}^{G\times d}$ scaled as $\tilde{q}_g{=}q_g/\sqrt{d}$, \textsc{BIRCH-TC} partitions tokens into $M$ leaves $\{C_m\}_{m=1}^M$ of size $n_C{\le}n_{\max}{=}64$ under a radius threshold $T$.
+For each leaf $C$, P2M computes centroid $\mu_C{=}\frac{1}{n_C}\sum_{j\in C}k_j$, mean value $\bar{v}_C{=}\frac{1}{n_C}\sum_{j\in C}v_j$, centered matrices $\Delta K_C, \Delta V_C$, empirical covariance $\Sigma_C{=}\frac{1}{n_C}\Delta K_C^\top\Delta K_C$, top-$r$ eigenpairs $(U_C{\in}\mathbb{R}^{d\times r}, \lambda_C{\in}\mathbb{R}_{\ge 0}^r)$ ($r{=}4$), and projected cross-covariance $W_{p2,C}{=}\frac{1}{n_C}\Delta V_C^\top(\Delta K_C U_C)$ \citep[Eq.~9]{bramas2026treecode}.
+
+For query $\tilde{q}_g$, let $s_{\mu,g,C}{=}\tilde{q}_g^\top\mu_C$, $c_{g,C}{=}U_C^\top\tilde{q}_g$, and projected variance $\hat{\sigma}_{g,C}^2{=}\sum_{l=1}^r \lambda_{C,l}c_{g,C,l}^2$.
+The far-field tiers evaluate:
+\begin{align}
+  \log Z_{g,C}^{(0)} &= \log n_C + s_{\mu,g,C}, \qquad v_{g,C}^{(0)} = \bar{v}_C, \\
+  \log Z_{g,C}^{(2)} &= \log n_C + s_{\mu,g,C} + \min\!\bigl(\tfrac{1}{2}\hat{\sigma}_{g,C}^2, 1.5\bigr), \notag\\
+  v_{g,C}^{(2)} &= \bar{v}_C + W_{p2,C} c_{g,C}.
+\end{align}
+Zero-sort \textsc{EVT-MAC} \citep[Eqs.~13--17]{bramas2026treecode} computes an upper-confidence logit and normalized leaf importance:
+\begin{align}
+  s_{\mathrm{ucb},g,C} &= s_{\mu,g,C} + \min(\beta \hat{\sigma}_{g,C},\, 9.0), \quad \beta{=}2.2, \label{eq:evt}\\
+  p_{\mathrm{ucb},g,C} &= \frac{n_C \exp(s_{\mathrm{ucb},g,C})}{\sum_{C'} n_{C'}\exp(s_{\mathrm{ucb},g,C'})}. \label{eq:pucb}
+\end{align}
+With $\tau_{\mathrm{p2p}}(M){=}\tau_0\min(1,(M_{\mathrm{ref}}/M)^{0.75})$ ($\tau_0{=}0.05$, $M_{\mathrm{ref}}{=}64$) and $\tau_{p2}{=}0.25\,\tau_{\mathrm{p2p}}$, leaf $C$ enters \texttt{P2P} iff $\max_g p_{\mathrm{ucb},g,C}{\ge}\tau_{\mathrm{p2p}}$ (GQA-group union), else $p{=}2$ if $\max_g p_{\mathrm{ucb},g,C}{\ge}\tau_{p2}$, else $p{=}0$.
+
+\section{Decoy-Cluster Mean Dilution and the 1-Float Outlier Guard}
+\label{sec:guard}
+
+\subsection{Why Gaussian EVT-MAC Fails on Decoy Leaves}
+
+Standard NIAH places a needle far from haystack clusters so BIRCH isolates it into a singleton leaf ($n_C{=}1$, where $\mu_C{=}k_\star$ exactly).
+In realistic or adversarial contexts, however, a rare critical token can share a common prefix or topic subspace with $n{-}1$ tight distractor tokens while differing along an informative query direction.
+
+\begin{theorem}[BIRCH Radius Dilution and Samuelson Extremal Failure]
+\label{thm:samuelson}
+Let $C$ consist of $n{-}1$ distractor keys with centroid $\mu_0$ and RMS radius $R_0$, plus one needle key $k_\star{=}\mu_0{+}\Delta u_\star$ ($\|u_\star\|_2{=}1$, $n{\ge}2$). Let $x_j{=}\tilde{q}^\top k_j$ for $j{\in}C$, with mean $\bar{x}{=}\tilde{q}^\top\mu_C$ and full empirical standard deviation $s{=}(\tilde{q}^\top\Sigma_C\tilde{q})^{1/2}$. Then:
+\begin{enumerate}[label=(\roman*),leftmargin=*,nosep]
+  \item \textbf{Parallel-axis radius dilution:} The augmented leaf satisfies
+  \begin{equation}
+    R_{\mathrm{rms},C}^2 = \frac{n-1}{n}R_0^2 + \frac{n-1}{n^2}\Delta^2. \label{eq:steiner}
+  \end{equation}
+  Hence BIRCH absorbs $k_\star$ whenever $R_{\mathrm{rms},C}{\le}T$, permitting needle offsets up to $\Delta \approx \sqrt{n}\,T$ (up to $8T$ for $n{=}64$).
+  \item \textbf{Samuelson $z$-score ceiling:} For any non-degenerate leaf ($s{>}0$),
+  \begin{equation}
+    z_\star := \frac{x_\star - \bar{x}}{s} \le \sqrt{n-1}, \label{eq:samuelson}
+  \end{equation}
+  approached tightly as $R_0\to 0$ (for $n{=}64$, $\sqrt{63}{=}7.94\sigma$, which is $3.6\times$ above $\beta{=}2.2$).
+  \item \textbf{Rank-$r$ spectral blind spot:} Since $\hat{\sigma}_C \le s$, whenever $u_\star \in \ker(U_C^\top)$ (e.g., the $(r{+}1)$-th principal component), $\hat{\sigma}_C{=}0$ despite $x_\star{-}\bar{x}{=}\frac{n-1}{n}\Delta(\tilde{q}^\top u_\star){>}0$; consequently, \emph{no finite global $\beta$} in Eq.~\eqref{eq:evt} can raise $s_{\mathrm{ucb},C}$ above $\tilde{q}^\top\mu_C$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (i), the updated centroid is $\mu_C{=}\mu_0{+}\frac{\Delta}{n}u_\star$.
+Since $\sum_{j\ne\star}(k_j{-}\mu_0){=}0$, the cross terms cancel:
+\begin{align*}
+  \sum_{j\ne\star}\|k_j-\mu_C\|_2^2 &= (n{-}1)R_0^2 + (n{-}1)\frac{\Delta^2}{n^2}, \\
+  \|k_\star-\mu_C\|_2^2 &= \frac{(n{-}1)^2}{n^2}\Delta^2.
+\end{align*}
+Summing and dividing by $n$ gives $R_{\mathrm{rms},C}^2{=}\frac{n-1}{n}R_0^2{+}\frac{n-1}{n^2}\Delta^2$.
+For (ii), since $\sum_{j\ne\star}(x_j{-}\bar{x}){=}-(x_\star{-}\bar{x})$, Cauchy--Schwarz yields
+\[
+  \sum_{j\ne\star}(x_j{-}\bar{x})^2 \ge \frac{1}{n-1}\Bigl(\sum_{j\ne\star}(x_j{-}\bar{x})\Bigr)^2 = \frac{(x_\star{-}\bar{x})^2}{n-1}.
+\]
+Adding $(x_\star{-}\bar{x})^2$ to both sides gives $ns^2 \ge \frac{n}{n-1}(x_\star{-}\bar{x})^2$, proving \eqref{eq:samuelson} \citep{samuelson1968deviant}.
+For (iii), $\hat{\sigma}_C^2{=}\tilde{q}^\top U_C \operatorname{diag}(\lambda_C)U_C^\top\tilde{q}{\le}\tilde{q}^\top\Sigma_C\tilde{q}{=}s^2$, and if $U_C^\top\tilde{q}{=}0$ then $\beta\hat{\sigma}_C{=}0$ identically for all $\beta{<}\infty$.
+\end{proof}
+
+\begin{remark}[Why blanket $\beta{=}\sqrt{n_{\max}-1}$ fails]
+Setting $\beta{=}\sqrt{n_{\max}-1}$ globally inflates $s_{\mathrm{ucb}}$ on every diffuse high-variance leaf, inflating $Z_{\mathrm{tree}}$ in Eq.~\eqref{eq:pucb}.
+This simultaneously bloats diffuse \texttt{P2P} traffic (\textbf{+35.1\%} in Section~\ref{sec:exp}), starves mid-field $p{=}2$ leaves into $p{=}0$ (worsening diffuse Rel.\ $L_2$), and still fails completely on rank-$>r$ blind-spot needles (Theorem~\ref{thm:samuelson}(iii)).
+\end{remark}
+
+\subsection{1-Float-Per-Leaf Radial Crest-Factor Guard}
+
+To detect outlier-contaminated leaves without penalizing diffuse leaves or truncating at rank $r$, we augment each leaf summary during P2M with a single scalar derived from its \emph{radial crest factor}:
+\begin{align}
+  r_{\max,C} &= \max_{j\in C}\|k_j - \mu_C\|_2, \qquad \kappa_C = \frac{r_{\max,C}}{R_{\mathrm{rms},C}}, \label{eq:crest}\\
+  r_{\max,\mathrm{eff},C} &= \operatorname{clip}\!\left(\frac{\kappa_C - \kappa_0}{0.5},\, 0,\, 1\right) r_{\max,C}, \quad \kappa_0{=}2.45. \label{eq:rmaxeff}
+\end{align}
+Only the scalar $r_{\max,\mathrm{eff},C}$ is stored in the GPU leaf summary tensor ($+2$ bytes in FP16, or $0.15\%$ of summary size).
+During \textsc{EVT-MAC} routing (Algorithm~\ref{alg:guard}), Eq.~\eqref{eq:evt} becomes ($\alpha_{\mathrm{out}}{=}1.0$):
+\begin{equation}
+  s_{\mathrm{ucb},g,C}^{\mathrm{guard}} = s_{\mu,g,C} + \min\!\Bigl(\max\bigl(\beta\hat{\sigma}_{g,C},\, \alpha_{\mathrm{out}}\|\tilde{q}_g\|_2\,r_{\max,\mathrm{eff},C}\bigr),\, 9.0\Bigr). \label{eq:guard}
+\end{equation}
+
+\begin{proposition}[Full-Space Soundness and Diffuse Selectivity]
+\label{prop:guard}
+Let $C$ have $n{\ge}2$ tokens and define $r_{\max,\mathrm{eff},C}$ via Eqs.~\eqref{eq:crest}--\eqref{eq:rmaxeff}.
+\begin{enumerate}[label=(\roman*),leftmargin=*,nosep]
+  \item \textbf{Exact full-space upper bound:} Whenever $\kappa_C{\ge}\kappa_0{+}0.5{=}2.95$, $r_{\max,\mathrm{eff},C}{=}r_{\max,C}$. Then for every token $j{\in}C$ and every query $\tilde{q}_g{\in}\mathbb{R}^d$ (including $\tilde{q}_g{\in}\ker(U_C^\top)$ where $\hat{\sigma}_{g,C}{=}0$),
+  \[
+    \tilde{q}_g^\top k_j \le \tilde{q}_g^\top\mu_C + \|\tilde{q}_g\|_2\, r_{\max,C},
+  \]
+  so the uncapped guard boost bounds the exact leaf maximum logit across all $d$ dimensions.
+  \item \textbf{Crest-factor separation:} For an adversarial decoy leaf ($R_0{\ll}\Delta/\sqrt{n}$), $r_{\max,C}{\approx}\frac{n-1}{n}\Delta$ and $R_{\mathrm{rms},C}{\approx}\frac{\sqrt{n-1}}{n}\Delta$, giving $\kappa_C{\approx}\sqrt{n-1}{\gg}2.95$ (empirically $\kappa_C{=}6.042$ on the high-$z$ decoy leaf and $3.229$ on the 5th-PC leaf). Conversely, for well-conditioned diffuse leaves in $d{=}64$ ($n{\le}64$), residual norms concentrate near $R_{\mathrm{rms},C}$ (empirically $\kappa_C{\in}[1.00, 2.32]{<}2.45$ across all $67$ multi-token diffuse leaves), yielding $r_{\max,\mathrm{eff},C}{=}0$ identically and \textbf{+0.00\%} overhead.
+\end{enumerate}
+\end{proposition}
+
+\begin{algorithm}[t]
+\caption{Outlier-Guarded \textsc{EVT-MAC} + 4-Bit \texttt{P2P} Decode}
+\label{alg:guard}
+\begin{algorithmic}[1]
+\Require Scaled GQA queries $\tilde{Q}{\in}\mathbb{R}^{G\times d}$, FP16 summaries $\{(\mu_C,\bar{v}_C,U_C,\lambda_C,W_{p2,C},n_C,r_{\max,\mathrm{eff},C})\}$, 4-bit leaf blocks $\{(\hat{K}_C,\hat{V}_C)\}$ (cold leaves in host RAM).
+\State Compute $s_\mu{=}\tilde{Q}\mu^\top$, $c{=}U^\top\tilde{Q}$, $\hat{\sigma}{=}(\sum_l \lambda_l c_l^2)^{1/2}$, and $\|\tilde{q}_g\|_2$ once per head.
+\State $\text{boost} \gets \max(\beta\hat{\sigma},\, \alpha_{\mathrm{out}}\|\tilde{q}\|_2\,r_{\max,\mathrm{eff}}^\top)$; \quad $s_{\mathrm{ucb}} \gets s_\mu + \min(\text{boost}, 9.0)$.
+\State Compute $p_{\mathrm{ucb}}$ via Eq.~\eqref{eq:pucb}; assign GQA-union masks $\mathcal{M}_{\mathrm{p2p}}, \mathcal{M}_{p2}, \mathcal{M}_{p0}$.
+\State Evaluate $p{=}0$ on $\mathcal{M}_{p0}$ and Stein-tilted $p{=}2$ on $\mathcal{M}_{p2}$ from FP16 summaries.
+\For{each leaf $C \in \mathcal{M}_{\mathrm{p2p}}$}
+  \State Fetch 4-bit $(\hat{K}_C,\hat{V}_C)$ (PCIe if cold), unpack nibbles on-the-fly, and evaluate exact leaf softmax $(\log Z_C, v_C)$.
+\EndFor
+\State Combine all $M$ leaves via numerically stable log-sum-exp.
+\end{algorithmic}
+\end{algorithm}
+
+\section{Closing Section 7's VRAM Gap: 4-Bit Per-Leaf P2P and Cold-Leaf Offload}
+\label{sec:quant}
+
+Vanilla \textsc{BIRCH-TC} reduces decode memory \emph{bandwidth} by scanning raw tokens only for \texttt{P2P} leaves, yet keeps FP16/FP32 raw K/V for all $M$ leaves in GPU HBM alongside P2M summaries---resulting in $1.200\times$ FP16 VRAM ($38.39$\,MB vs.\ $32.00$\,MB at 128K single KV head; \citet[\S 7]{bramas2026treecode}).
+
+Unlike global KV-cache quantizers that struggle with cross-sequence channel outliers \citep{liu2024kivi,hooper2024kvquant}, \textsc{BIRCH-TC} \emph{already partitions keys into tight metric balls}.
+We exploit this structure in two ways:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Per-leaf per-channel 4-bit asymmetric nibble packing:} Each leaf's $K_C, V_C$ are quantized to unsigned integers $q{\in}\{0,\dots,15\}$ using FP16 per-channel zero-points $z_C{=}\min_j x_{j}$ and scales $\Delta_C{=}(\max_j x_j{-}z_C)/15$, packing two 4-bit nibbles per \texttt{uint8} byte. FP16 P2M summaries remain full-precision so \textsc{EVT-MAC} routing and $p{=}0/p{=}2$ suffer zero quantization drift; only routed \texttt{P2P} leaves unpack on-the-fly.
+  \item \textbf{Cold-leaf host RAM offload:} All FP16 leaf summaries and only hot leaves' 4-bit payloads (those touched by \texttt{P2P}) stay in GPU VRAM, while cold 4-bit leaves reside in pinned host RAM. Because each 4-bit leaf averages only $2.13$\,KB ($172{,}544/81$\,B), a cold miss over 32\,GB/s PCIe takes just \textbf{0.067\,$\mu$s}.
+\end{enumerate}
+
+\section{Experimental Evaluation}
+\label{sec:exp}
+
+All experiments are deterministic NumPy/SciPy reference evaluations ($d{=}64$, $G{=}4$ GQA heads, $n_{\max}{=}64$, $r{=}4$, $\beta{=}2.2$, $\tau_0{=}0.05$, $M_{\mathrm{ref}}{=}64$) reproduced directly from \texttt{benchmark\_results.json} and \texttt{supplemental\_metrics.json}.
+We evaluate four workloads:
+(a)~\textbf{Diffuse Prose} ($N{=}2048$, $M{=}81$ leaves, $40$ anisotropic rank-4 topic clusters, $12$ GQA groups, $T{=}2.20$);
+(b)~\textbf{Standard NIAH} ($N{=}2048$, $M{=}77$, isolated singleton needle $n_C{=}1$, exact mass $0.9200$);
+(c)~\textbf{Adversarial Decoy Needle} ($N{=}2048$, $M{=}71$, $1$ needle at $\Delta{=}3.8$ inside tight $63$-token distractor cluster; absorbed into leaf $29$ with $n_C{=}62$, $R_{\mathrm{rms}}{=}0.6189{\ll}T{=}2.20$, $r_{\max}{=}3.7389$, $\kappa{=}6.0417$, $z{=}7.75\sigma$, exact mass $0.6674$); and
+(d)~\textbf{5th-PC Hidden Needle} ($N{=}664$, $M{=}13$, $n_C{=}64$, top-4 subspace variance $0.28$/axis with needle along orthogonal 5th PC so rank-4 $\hat{\sigma}^2{=}1.08{\times}10^{-29}{\approx}0$, $\kappa{=}3.2289$, exact mass $0.9339$).
+
+\begin{figure*}[t]
+  \centering
+  \input{figures/fig1_decoy_vs_diffuse.tex}
+  \caption{\textbf{Adversarial resilience vs.\ diffuse prose overhead.} (a)~Vanilla \textsc{EVT-MAC} ($\beta{=}2.2$) fails on both the high-$z$ decoy leaf ($z{=}7.75\sigma$) and the 5th-PC hidden needle ($\hat{\sigma}{=}0$); blanket Samuelson ($\beta{=}\sqrt{n{-}1}$) still fails on the 5th-PC needle ($0.998$ Rel.\ $L_2$). Our 1-float Outlier Guard cuts Rel.\ $L_2$ to $0.018$ and $0.008$ (100\% \texttt{P2P} recall on both). (b)~On diffuse prose, the guard triggers on $0/81$ leaves (+0.00\% \texttt{P2P} overhead), whereas blanket Samuelson bloats \texttt{P2P} traffic by +35.1\% ($8.43\% \to 11.39\%$) and degrades accuracy ($0.01849 \to 0.02240$).}
+  \label{fig:decoy}
+\end{figure*}
+
+\begin{table*}[t]
+  \centering
+  \caption{Accuracy, routing traffic, and needle recall across all four workloads (exact values from \texttt{benchmark\_results.json} and \texttt{supplemental\_metrics.json}). Bold marks the best practical trade-off in each regime.}
+  \label{tab:main}
+  \scriptsize
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{@{}llcccccc@{}}
+    \toprule
+    \textbf{Workload} & \textbf{Method} & \textbf{Rel.\ $L_2$ ($\downarrow$)} & \textbf{CosSim ($\uparrow$)} & \textbf{Leaf KL ($\downarrow$)} & \textbf{P2P Tok.\ (\%)} & \textbf{$p{=}2$ Lvs (\%)} & \textbf{P2P Recall} \\
+    \midrule
+    \multirow{6}{*}{\shortstack[l]{(a) Diffuse Prose\\($N{=}2048, M{=}81$)}}
+      & \texttt{birch\_drop} (Hard Pruning) & 1.41099 & 0.92397 & 13.63207 & 8.43 & 0.00 & --- \\
+      & \texttt{monopole} (\texttt{P2P} + $p{=}0$) & 0.03881 & 0.99942 & 0.00100 & 8.43 & 0.00 & --- \\
+      & \texttt{birch\_tc} (Vanilla $\beta{=}2.2$) & 0.01849 & 0.99987 & 0.00030 & 8.43 & 30.56 & --- \\
+      & \texttt{samuelson\_beta} (Blanket $\beta{=}7.35$) & 0.02240 & 0.99982 & 0.00031 & 11.39 & 12.76 & --- \\
+      & \textbf{\texttt{birch\_tc\_outlier\_guard} (Ours)} & \textbf{0.01849} & \textbf{0.99987} & \textbf{0.00030} & \textbf{8.43} & \textbf{30.56} & --- \\
+      & \textbf{\texttt{birch\_tc\_4bit\_p2p} (Ours)} & \textbf{0.01919} & \textbf{0.99986} & \textbf{0.00031} & \textbf{8.43} & \textbf{30.56} & --- \\
+    \midrule
+    \multirow{3}{*}{\shortstack[l]{(b) Standard NIAH\\($N{=}2048, n_C{=}1$)}}
+      & \texttt{birch\_drop} (Hard Pruning) & 0.08685 & 0.99986 & 1.62478 & 0.05 & 0.00 & 100\% \\
+      & \texttt{birch\_tc} / \textbf{Outlier Guard} & \textbf{0.00572} & \textbf{1.00000} & \textbf{0.00026} & \textbf{0.05} & 0.32 & \textbf{100\%} \\
+      & \texttt{birch\_tc\_4bit\_p2p} (Ours) & 0.00580 & 1.00000 & 0.00026 & 0.05 & 0.32 & 100\% \\
+    \midrule
+    \multirow{4}{*}{\shortstack[l]{(c) Adversarial Decoy\\($n_C{=}62, z{=}7.75\sigma$)}}
+      & \texttt{birch\_drop} (Hard Pruning) & 1.12315 & 0.32011 & 19.36729 & 2.64 & 0.00 & 0\% \\
+      & \texttt{birch\_tc} (Vanilla $\beta{=}2.2$) & 1.04254 & 0.32326 & 2.49765 & 2.64 & 4.23 & 0\% \\
+      & \texttt{samuelson\_beta} (Blanket $\beta{=}7.81$) & 0.01459 & 0.99999 & 0.00211 & 5.66 & 4.23 & 100\% \\
+      & \textbf{\texttt{birch\_tc\_outlier\_guard} (Ours)} & \textbf{0.01787} & \textbf{0.99999} & \textbf{0.00286} & \textbf{5.66} & 0.00 & \textbf{100\%} \\
+    \midrule
+    \multirow{3}{*}{\shortstack[l]{(d) 5th-PC Needle\\($n_C{=}64, \hat{\sigma}{=}0$)}}
+      & \texttt{birch\_tc} (Vanilla $\beta{=}2.2$) & 0.99848 & 0.05513 & --- & --- & --- & 0\% \\
+      & \texttt{samuelson\_beta} (Blanket $\beta{=}7.94$) & 0.99848 & 0.05513 & --- & --- & --- & 0\% \\
+      & \textbf{\texttt{birch\_tc\_outlier\_guard} (Ours)} & \textbf{0.00815} & \textbf{1.00000} & --- & --- & --- & \textbf{100\%} \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+  \centering
+  \input{figures/fig2_vram_compression.tex}
+  \caption{\textbf{Closing Section~7's VRAM gap.} (a)~Projected 128K single-KV-head GPU VRAM breakdown: Vanilla \textsc{BIRCH-TC} adds $6.39$\,MB of FP16 P2M summaries on top of $32.00$\,MB dense FP16 KV ($38.39$\,MB total, $+20.0\%$). Per-leaf 4-bit \texttt{P2P} cuts resident VRAM to $16.92$\,MB, and cold-leaf host offload ($44.4\%$ hot) further reduces it to $13.36$\,MB. (b)~Compression ratios vs.\ dense FP16 and FP32 KV caches.}
+  \label{fig:vram}
+\end{figure*}
+
+\subsection{Outlier Guard Results}
+Table~\ref{tab:main} and Figure~\ref{fig:decoy} confirm all theoretical predictions:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Adversarial Decoy Recovery:} Despite $0.6674$ exact needle attention mass, vanilla \textsc{EVT-MAC} computes $\max p_{\mathrm{ucb}}{=}0.02225{<}\tau_{\mathrm{p2p}}{=}0.04626$, routing $0\%$ of queries to \texttt{P2P} ($100\%$ to $p{=}2$) and collapsing CosSim to $0.32326$ (Rel.\ $L_2{=}1.04254$). Our 1-float guard raises $\max p_{\mathrm{ucb}}$ to $0.90421$, restoring \textbf{100\% \texttt{P2P} recall}, reducing Rel.\ $L_2$ \textbf{58.3$\times$} ($1.04254 \to 0.01787$), and cutting Leaf KL \textbf{874$\times$} ($2.49765 \to 0.00286$).
+  \item \textbf{5th-PC Subspace Blind Spot:} When the needle sits in the 5th PC ($\hat{\sigma}^2{=}1.08{\times}10^{-29}$), \emph{both} vanilla ($\beta{=}2.2$) and blanket Samuelson ($\beta{=}7.94$) suffer 0\% recall and $0.99848$ Rel.\ $L_2$ (CosSim $0.05513$). Because $\kappa_C{=}3.2289{>}2.95$, our guard routes the leaf to \texttt{P2P} and achieves $0.00815$ Rel.\ $L_2$ (\textbf{122.5$\times$} lower, CosSim $1.00000$).
+  \item \textbf{Zero Diffuse Prose Overhead:} Across $81$ diffuse prose leaves, $\kappa_C{\le}2.316{<}2.45$, so the guard triggers on $0/81$ leaves: \textbf{8.43\%} \texttt{P2P} tokens (\textbf{+0.00\%}) and \textbf{0.01849} Rel.\ $L_2$. Blanket Samuelson ($\beta{=}7.35$) bloats \texttt{P2P} tokens to $11.39\%$ (+35.1\%) and starves $p{=}2$ leaves ($30.56\%{\to}12.76\%$), worsening Rel.\ $L_2$ to $0.02240$.
+\end{itemize}
+
+\subsection{4-Bit P2P and Cold-Leaf Offload Results}
+Table~\ref{tab:vram} and Figure~\ref{fig:vram} quantify exact byte accounting on diffuse prose ($N{=}2048$, $M{=}81$, $d{=}64$) and its linear projection to $128$K tokens for a single KV head.
+Per-leaf 4-bit packing compresses raw KV payloads \textbf{3.04$\times$} vs.\ FP16 (\textbf{6.08$\times$} vs.\ FP32; $524{,}288\to 172{,}544$\,B) with negligible accuracy impact (diffuse Rel.\ $L_2$ $0.01849\to 0.01919$; NIAH $0.00572\to 0.00580$).
+Including FP16 P2M summaries ($104{,}652$\,B; $+162$\,B for the 1-float guard), all-resident 4-bit \texttt{P2P} compresses total VRAM \textbf{1.89$\times$} vs.\ FP16 (\textbf{3.78$\times$} vs.\ FP32).
+Offloading cold leaves ($44.4\%$ hot, $58{,}240$\,B offloaded) reaches \textbf{2.39$\times$ FP16} (\textbf{4.79$\times$ FP32}), cutting 128K single-KV-head VRAM from $32.00$\,MB (dense FP16) and $38.39$\,MB (vanilla \textsc{BIRCH-TC}) down to \textbf{13.36\,MB}.
+
+\begin{table}[t]
+  \centering
+  \caption{Exact VRAM footprint ($N{=}2048, M{=}81, d{=}64$) and projected 128K single-KV-head memory (\texttt{benchmark\_results.json}).}
+  \label{tab:vram}
+  \scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    \textbf{Configuration} & \textbf{Rel.\ $L_2$} & \textbf{vs.\ FP16} & \textbf{vs.\ FP32} & \textbf{128K (MB)} \\
+    \midrule
+    Dense KV (FP16) & 0.00000 & $1.00\times$ & $2.00\times$ & 32.00 \\
+    Vanilla \textsc{BIRCH-TC} & 0.01849 & $1.20\times$ larger & $1.10\times$ larger & 38.39 \\
+    \textbf{4-Bit P2P (All-Res.)} & \textbf{0.01919} & \textbf{1.89$\times$ smaller} & \textbf{3.78$\times$ smaller} & \textbf{16.92} \\
+    \textbf{4-Bit + Offload (44.4\%)} & \textbf{0.01919} & \textbf{2.39$\times$ smaller} & \textbf{4.79$\times$ smaller} & \textbf{13.36} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Limitations and Path to GPU Validation}
+\label{sec:limits}
+
+This workshop study establishes the exact mathematical failure mode, proves soundness of the 1-float radial crest-factor guard, and validates accuracy and byte-level VRAM accounting in a deterministic CPU NumPy/SciPy reference implementation ($N{=}2048, d{=}64$).
+It does \emph{not} yet measure wall-clock GPU decode throughput or real-LLM perplexity.
+Three concrete engineering steps remain before camera-ready workshop submission:
+(1)~integrating the 1-float \texttt{r\_max\_eff} check and fused on-the-fly 4-bit nibble dequantization into the upstream Triton/CUDA kernels of \citet{bramas2026treecode} (\texttt{gitlab.inria.fr/bramas/treecode-attention});
+(2)~benchmarking real KV-cache distributions from \texttt{Llama-3.1-8B-Instruct} \citep{grattafiori2024llama3} and \texttt{Qwen2.5-7B-Instruct} \citep{qwen2025qwen25} at 32K--128K context on RULER, LongBench, and decoy-cluster NIAH; and
+(3)~profiling whether RoPE-induced heavy-tailed attention sinks \citep{xiao2024streamingllm} require per-layer calibration of $\kappa_0$ or separate sink-token pinning.
+
+\section{Conclusion}
+We proved why \textsc{BIRCH-TC}'s Gaussian \textsc{EVT-MAC} suffers catastrophic mean dilution on adversarial decoy leaves and rank-$>r$ outliers, and closed both this vulnerability and Section~7's VRAM overhead using a 1-float radial crest-factor guard ($0\%{\to}100\%$ recall, $+0.00\%$ diffuse overhead) paired with 4-bit per-leaf \texttt{P2P} quantization and cold-leaf host offload ($2.39\times$ FP16 / $4.79\times$ FP32 VRAM compression).
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+\end{document}
