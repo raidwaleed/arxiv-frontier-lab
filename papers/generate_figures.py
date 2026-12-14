@@ -349,9 +349,9 @@ def generate_paper04_fig1(bench: Dict[str, Any], supp: Dict[str, Any]) -> None:
 
     # Panel A: Rel L2 error on Adversarial Decoy (high-z) and 5th-PC Hidden Needle
     methods_a = [
-        ("Vanilla\n(beta=2.2)", adv["birch_tc"]["rel_l2_error"], fpc["vanilla_rel_l2"], "0%", "0%"),
-        ("Samuelson\n(beta=7.81)", adv["samuelson_beta"]["rel_l2_error"], fpc["samuelson_rel_l2"], "100%", "0%"),
-        ("Outlier Guard\n(Ours, +1f)", adv["birch_tc_outlier_guard"]["rel_l2_error"], fpc["outlier_guard_rel_l2"], "100%", "100%"),
+        ("Vanilla\n(beta=2.2)", adv["birch_tc"]["rel_l2_error"], fpc["vanilla_rel_l2"], "0/1", "0/1"),
+        ("Samuelson\n(beta=7.81)", adv["samuelson_beta"]["rel_l2_error"], fpc["samuelson_rel_l2"], "1/1", "0/1"),
+        ("Outlier Guard\n(+1 float)", adv["birch_tc_outlier_guard"]["rel_l2_error"], fpc["outlier_guard_rel_l2"], "1/1", "1/1"),
     ]
     # Panel B: Diffuse Prose Pareto — P2P Token % vs Rel L2 Error
     pts_b = [
@@ -1415,7 +1415,7 @@ def generate_paper04_fig3(tc_gpu: Dict[str, Any]) -> None:
         "]",
         "% Panel (a): Real Qwen2.5-7B Adversarial Rel L2 Error across Layers 7, 14, 21",
         "\\nextgroupplot[",
-        "  title={(a) Qwen2.5-7B Real-KV Needle Rel.\\ $L_2$ ($N{=}8192$)},",
+        "  title={(a) Qwen2.5-7B Planted-Needle Rel.\\ $L_2$ ($N{=}8192$)},",
         "  ybar=1.2pt,",
         "  bar width=5.2pt,",
         "  ymin=0, ymax=1.35,",
@@ -1428,11 +1428,11 @@ def generate_paper04_fig3(tc_gpu: Dict[str, Any]) -> None:
         "  legend columns=1,",
         "]",
         f"\\addplot[fill={pgf_rgb(PALETTE['red'])}, draw={pgf_rgb(PALETTE['axis'])}] coordinates {{{van_coords}}};",
-        "\\addlegendentry{Vanilla ($\\beta{=}2.2$, 0\\% rec.)}",
+        "\\addlegendentry{Vanilla ($\\beta{=}2.2$, 0/3 layers)}",
         f"\\addplot[fill={pgf_rgb(PALETTE['orange'])}, draw={pgf_rgb(PALETTE['axis'])}] coordinates {{{sam_coords}}};",
-        "\\addlegendentry{Samuelson ($\\beta{=}7.94$, 0\\% rec.)}",
+        "\\addlegendentry{Samuelson ($\\beta{=}7.94$, 0/3 layers)}",
         f"\\addplot[fill={pgf_rgb(PALETTE['green'])}, draw={pgf_rgb(PALETTE['axis'])}] coordinates {{{grd_coords}}};",
-        "\\addlegendentry{Decoupled Guard (100\\% rec.)}",
+        "\\addlegendentry{Decoupled Guard (3/3 layers)}",
         "\\draw[dashed, gray!70] (axis cs:2.5,0) -- (axis cs:2.5,1.35);",
         "% Panel (b): Crest-Factor Separation & Triton 3.4.0 Parity",
         "\\nextgroupplot[",
@@ -1442,7 +1442,7 @@ def generate_paper04_fig3(tc_gpu: Dict[str, Any]) -> None:
         "  ymin=0, ymax=9.2,",
         "  ylabel={Max Leaf Crest Factor $\\kappa_{\\max}$},",
         "  xtick={0,1,2,3,4},",
-        "  xticklabels={{L7\\\\Prose}, {L14\\\\Prose}, {L21\\\\Prose}, {5th-PC\\\\Needle}, {Decoy\\\\Needle}},",
+        "  xticklabels={{L7\\\\Prose}, {L14\\\\Prose}, {L21\\\\Prose}, {5th-PC\\\\Planted}, {Decoy\\\\Planted}},",
         "  xticklabel style={align=center, font=\\tiny},",
         "  enlarge x limits=0.16,",
         "  nodes near coords,",
@@ -1451,12 +1451,12 @@ def generate_paper04_fig3(tc_gpu: Dict[str, Any]) -> None:
         "  legend pos=north west,",
         "]",
         f"\\addplot[fill={pgf_rgb(PALETTE['blue'])}, draw={pgf_rgb(PALETTE['axis'])}] coordinates {{{prose_coords_tex}}};",
-        "\\addlegendentry{Diffuse Prose (0/895 trig.)}",
+        "\\addlegendentry{Natural Prose (0/895 trig.)}",
         f"\\addplot[fill={pgf_rgb(PALETTE['red'])}, draw={pgf_rgb(PALETTE['axis'])}] coordinates {{{adv_coords_tex}}};",
-        "\\addlegendentry{Needle Leaf (100\\% trig.)}",
+        "\\addlegendentry{Planted Outlier Leaf}",
         f"\\draw[dashed, thick, color={pgf_rgb(PALETTE['orange'])}] (axis cs:-0.6,2.45) -- (axis cs:4.6,2.45);",
         f"\\node[font=\\tiny\\bfseries, anchor=south west, color={pgf_rgb(PALETTE['orange'])}, fill=white, inner sep=1pt] at (axis cs:-0.5,2.58) {{$\\kappa_0{{=}}2.45$ gate}};",
-        f"\\node[font=\\tiny, anchor=north west, align=left, draw=gray!50, fill=white, inner sep=2pt] at (axis cs:-0.45,7.0) {{Triton 3.4.0 (L14, {triton['mean_leaves']:.1f} lvs):\\\\Rel.\\ $L_2$: {triton['guard_rel_l2']:.6f} (exact)\\\\{triton['triton_guard_us']:.1f}$\\mu$s vs.\\ {triton['triton_vanilla_us']:.1f}$\\mu$s, 0 trig.}};",
+        f"\\node[font=\\tiny, anchor=north west, align=left, draw=gray!50, fill=white, inner sep=2pt] at (axis cs:-0.45,7.0) {{Triton 3.4.0 (L14, {triton['mean_leaves']:.1f} lvs):\\\\Rel.\\ $L_2$: {triton['guard_rel_l2']:.6f} (parity)\\\\{triton['triton_guard_us']:.1f}$\\mu$s vs.\\ {triton['triton_vanilla_us']:.1f}$\\mu$s, 0 trig.}};",
         "\\end{groupplot}",
         "\\end{tikzpicture}",
         "",
@@ -1553,9 +1553,9 @@ def generate_paper04_fig3(tc_gpu: Dict[str, Any]) -> None:
     svg.append(f'<rect x="{lx}" y="{ly}" width="246" height="60" fill="#FFFFFF" fill-opacity="0.94" stroke="#CCCCCC"/>')
     draw.rectangle((lx * scale, ly * scale, (lx + 246) * scale, (ly + 60) * scale), fill=(255, 255, 255), outline=(204, 204, 204), width=2)
     leg_a = [
-        (PALETTE["red"], "Vanilla (beta=2.2, 0% recall)"),
-        (PALETTE["orange"], "Samuelson (beta=7.94, cap=9, 0% rec.)"),
-        (PALETTE["green"], "Decoupled Guard (cap=80, 100% rec.)"),
+        (PALETTE["red"], "Vanilla (beta=2.2, 0/3 layers)"),
+        (PALETTE["orange"], "Samuelson (beta=7.94, cap=9, 0/3)"),
+        (PALETTE["green"], "Decoupled Guard (cap=80, 3/3)"),
     ]
     for li, (col, txt) in enumerate(leg_a):
         ry = ly + 8 + li * 18
@@ -1619,7 +1619,7 @@ def generate_paper04_fig3(tc_gpu: Dict[str, Any]) -> None:
     draw.rectangle((bx * scale, by * scale, (bx + 262) * scale, (by + 66) * scale), fill=(255, 255, 255), outline=PALETTE["navy"], width=2)
     t_lines = [
         f"Patched Triton 3.4.0 (L14, {triton['mean_leaves']:.1f} leaves):",
-        f"Rel. L2: {triton['guard_rel_l2']:.6f} exact (0 triggers)",
+        f"Rel. L2: {triton['guard_rel_l2']:.6f} parity (0 triggers)",
         f"Latency: {triton['triton_guard_us']:.1f} us vs {triton['triton_vanilla_us']:.1f} us vanilla",
     ]
     for li, tl in enumerate(t_lines):
@@ -1633,7 +1633,7 @@ def generate_paper04_fig3(tc_gpu: Dict[str, Any]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Paper 03 Figure 1: Qwen2.5-VL-3B Question-First Disproof (RTX 4090, n=30)
+# Paper 03 Figure 1: Qwen2.5-VL-3B Question-First Measurement (RTX 4090, n=30 self-gen.)
 # ---------------------------------------------------------------------------
 
 
@@ -1687,7 +1687,7 @@ def generate_paper03_fig1(vlm: Dict[str, Any]) -> None:
         "]",
         "% Panel (a): QA Accuracy Image-First vs Question-First",
         "\\nextgroupplot[",
-        "  title={(a) Qwen2.5-VL-3B QA Accuracy ($n{=}30$, RTX 4090)},",
+        "  title={(a) Qwen2.5-VL-3B QA Accuracy ($n{=}30$ self-gen.)},",
         "  ybar=2.5pt,",
         "  bar width=10pt,",
         "  ymin=0, ymax=116,",
@@ -1728,7 +1728,7 @@ def generate_paper03_fig1(vlm: Dict[str, Any]) -> None:
         f"\\addplot[fill={pgf_rgb(PALETTE['red'])}, draw={pgf_rgb(PALETTE['axis'])}] coordinates {{{qf_dh_coords}}};",
         "\\addlegendentry{Question-First ($V{\\to}Q{=}0.0000$)}",
         "\\draw[thick, gray!80] (axis cs:-0.6,0) -- (axis cs:2.6,0);",
-        "\\node[font=\\tiny, anchor=south east, align=left, draw=gray!50, fill=white, inner sep=2pt] at (axis cs:2.48,-22.5) {IF KV Saved: 75.21\\%\\\\QF Guard Det.: 100.0\\% (30/30)};",
+        "\\node[font=\\tiny, anchor=south east, align=left, draw=gray!50, fill=white, inner sep=2pt] at (axis cs:2.48,-22.5) {IF KV Saved: 75.21\\%\\\\QF Guard Flagged: 30/30};",
         "\\end{groupplot}",
         "\\end{tikzpicture}",
         "",
@@ -1898,7 +1898,7 @@ def generate_paper03_fig1(vlm: Dict[str, Any]) -> None:
         svg.append(f'<text x="{lx + 26}" y="{ry + 9}" font-size="10" fill="{rgb_hex(PALETTE["axis"])}">{xml_escape(txt)}</text>')
         draw.rectangle(((lx + 8) * scale, ry * scale, (lx + 20) * scale, (ry + 10) * scale), fill=col)
         draw.text(((lx + 26) * scale, (ry - 1) * scale), txt, fill=PALETTE["axis"], font=f_small)
-    sub_b = f"IF KV Saved: {s_if['static_evict']['kv_byte_savings_pct']:.2f}% | Guard Det: 100%"
+    sub_b = f"IF KV Saved: {s_if['static_evict']['kv_byte_savings_pct']:.2f}% | QF Flagged: 30/30"
     svg.append(f'<text x="{lx + 8}" y="{ly + 54}" font-size="9.5" font-weight="bold" fill="{rgb_hex(PALETTE["navy"])}">{xml_escape(sub_b)}</text>')
     draw.text(((lx + 8) * scale, (ly + 44) * scale), sub_b, fill=PALETTE["navy"], font=f_small_b)
 

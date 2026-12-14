@@ -208,6 +208,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
         prog="bol-opt",
         description="Traveling Light (BOL) parallel Bayesian optimization CLI (arXiv:2612.18909).",
     )
+    from . import __version__
+
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("--candidates", required=True, help="Path to candidate pool (.csv or .json).")
     parser.add_argument("--observed", default=None, help="Optional path to observed points + target (.csv or .json).")
     parser.add_argument("--batch-size", "-q", type=int, default=8, help="Batch size q to recommend (default: 8).")

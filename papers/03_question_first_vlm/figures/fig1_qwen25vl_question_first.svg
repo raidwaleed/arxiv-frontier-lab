@@ -82,5 +82,5 @@
 <text x="960" y="90" font-size="10" fill="#2D343C">Image-First (V-&gt;Q=0.0860)</text>
 <rect x="942" y="99" width="12" height="10" fill="#C02A2A"/>
 <text x="960" y="108" font-size="10" fill="#2D343C">Question-First (V-&gt;Q=0.0000)</text>
-<text x="942" y="126" font-size="9.5" font-weight="bold" fill="#1B365D">IF KV Saved: 75.21% | Guard Det: 100%</text>
+<text x="942" y="126" font-size="9.5" font-weight="bold" fill="#1B365D">IF KV Saved: 75.21% | QF Flagged: 30/30</text>
 </svg>

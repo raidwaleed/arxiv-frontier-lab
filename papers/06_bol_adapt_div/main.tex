@@ -36,11 +36,10 @@
 \setlength{\abovecaptionskip}{3pt}
 \setlength{\belowcaptionskip}{2pt}
 
-\title{\vspace{-1.2em}\textbf{Self-Calibrated and Antithetic Weight-Space Batch Bayesian Optimization}}
+\title{\vspace{-1.2em}\textbf{Technical Note: On LOO Variance Calibration and Antithetic Sampling in the Bayesian Optimization Layer}}
 
 \author{
-  arXiv Frontier Lab \\
-  \small\texttt{Companion Technical Report extending Wang \& Li (arXiv:2612.18909) \textbar\ Package: bol-opt==0.2.1}
+  Raidh Shaaz Waleed
 }
 \date{}
 
@@ -48,139 +47,181 @@
 \maketitle
 
 \begin{abstract}
-The Bayesian Optimization Layer (\textsc{BOL}; \citet{wang2026bol}) eliminates the $O(qNn)$ sequential Kriging-Believer bottleneck of batch Gaussian Process BO by broadcasting $q$ variance-inflated weight hypotheses $\tilde{W}_t{\in}\mathbb{R}^{p\times q}$ from a Bayesian linear posterior and merging per-hypothesis top-$q$ rankings in $O(1)$ communication round.
-However, Appendix~E of \citet{wang2026bol} leaves two open challenges: (i)~online calibration of the variance-inflation factor $c$ under unknown surrogate misspecification $\varepsilon$, and (ii)~increasing within-batch hypothesis diversity without breaking $O(1)$-round decomposability.
-We close both gaps in closed form.
-First, \textbf{\textsc{BOL-Adapt}} derives the exact Sherman--Morrison leave-one-out (LOO) hat-matrix residual $r_{\mathrm{loo},i}{=}(y_i{-}\hat{y}_i)/(1{-}h_{ii})$ for any SPD prior in $O(np)$ post-projection operations without refitting, directly calibrating Proposition~2's inflation online as $c_t{=}\operatorname{clip}((\overline{r_{\mathrm{loo}}^2}{-}\sigma^2)/\sigma^2, 0, c_{\max})$.
-Second, \textbf{\textsc{BOL-Div}} replaces i.i.d.\ draws with Mezzadri Haar-corrected QR orthogonalization and antipodal pairing, preserving exact $\mathcal{N}(0,I_p)$ marginals while achieving optimal negative pairwise correlation $\overline{\cos}{=}-1/(q{-}1)$ ($\bar{\theta}{=}96.0^\circ$ for $q{=}16$; $102.86^\circ$ for $q{=}8$).
-Third, \textbf{\textsc{BOL-AdaptDiv}} unifies both via symmetric pair-matched inflation $\tau_{t,2k}^2{=}\tau_{t,2k+1}^2{=}1{+}c_tk$, guaranteeing \textbf{exact zero posterior mean drift} ($\frac{1}{q}\sum_b\tilde{w}_{t,b}{=}\mu_t$).
-On synthetic high-dimensional multimodal ($N{=}4000,d{=}24$) and misspecified non-stationary ($N{=}3200,d{=}16$) pools, \textsc{BOL-Div} cuts Scenario~A regret $3.0\times$ vs.\ Vanilla BOL ($1.0313{\to}0.3428$, $3.71\times$ faster than GP-BO), \textsc{BOL-Adapt}/\textsc{BOL-AdaptDiv} drive Scenario~B regret from $2.8552$ to \textbf{0.0000}, and across 5 seeds \textsc{BOL-AdaptDiv} achieves the best all-regime balance ($0.8237$ / $0.3199$ with $4/5$ exact hits).
-We further validate on \textbf{three real public scientific datasets} across 10 seeds: MoleculeNet ESOL ($N{=}1128, d{=}18$), UCI Concrete ($N{=}1030, d{=}8$), and NASA Airfoil ($N{=}1503, d{=}5$).
-\textsc{BOL-Div} reaches \textbf{0.0000 $\pm$ 0.0000} (10/10 exact optimum) on Concrete and Airfoil (beating Vanilla $0.0051$ on Concrete) and $0.0138$ on ESOL vs.\ Random $0.3057$.
-Crucially, ESOL exposes real-world LOO over-inflation: unconstrained \textsc{BOL-Adapt} ($0.1770$, $c_t{=}11.33$) and \textsc{BOL-AdaptDiv} ($0.0792$, $c_t{=}10.71$) over-explore on noisy real targets vs.\ Vanilla ($0.0115$), whereas \textbf{damped \textsc{BOL-AdaptDiv} ($c_{\max}{=}2.0$)} cuts ESOL regret \textbf{3.1$\times$} ($0.0792{\to}0.0253$) while preserving $0.0051$ on Concrete and $0.0000$ on Airfoil.
+The Bayesian Optimization Layer (\textsc{BOL}; \citet{wang2026bol}, arXiv:2612.18909) broadcasts $q$ variance-inflated linear posterior draws $\tilde{W}_t{\in}\mathbb{R}^{p\times q}$ to enable $O(1)$-round sharded batch selection, and notes in Appendix~E two open questions: online calibration of the inflation factor $c$ and within-batch hypothesis diversity.
+This technical note evaluates two standard textbook techniques inside \textsc{BOL}---Sherman--Morrison leave-one-out (LOO) residual variance scaling (\textsc{BOL-Adapt}) and Mezzadri Haar-QR orthogonalized antipodal sampling (\textsc{BOL-Div}), plus their pair-matched combination (\textsc{BOL-AdaptDiv})---on three real public tabular benchmarks ($10$ seeds, $q{=}8$, $10$ rounds: MoleculeNet ESOL, $N{=}1128, d{=}18$; UCI Concrete, $N{=}1030, d{=}8$; NASA Airfoil, $N{=}1503, d{=}5$) and two synthetic stress tests.
+The real-data results are sobering and primarily cautionary.
+First, standard \textbf{GP-BO (Kriging Believer)} outperforms every \textsc{BOL} variant on ESOL ($0.0010 \pm 0.0019$ simple regret vs.\ Vanilla \textsc{BOL} $0.0115 \pm 0.0344$ and \textsc{BOL-Div} $0.0138 \pm 0.0336$), ties the best \textsc{BOL} variants on Concrete ($0.0000 \pm 0.0000$) and Airfoil ($0.0000 \pm 0.0000$), and runs roughly $2\times$ faster at these pool sizes ($0.23\text{--}0.24$\,s vs.\ $0.40\text{--}0.54$\,s).
+Second, NASA Airfoil is saturated: every non-random method reaches $0.0000$ regret (vs.\ Random Search $0.6151$).
+Third, uncapped online LOO variance inflation (\textsc{BOL-Adapt}, $c_{\max}{=}12$) \textbf{fails badly on noisy real targets (ESOL)}, driving mean $c_t$ to $11.33$ and increasing simple regret roughly $15\times$ over Vanilla \textsc{BOL} ($0.1770 \pm 0.0978$ vs.\ $0.0115 \pm 0.0344$; uncapped \textsc{BOL-AdaptDiv}: $0.0792 \pm 0.0975$, $c_t{=}10.71$).
+Capping inflation at $c_{\max}{=}2.0$ cuts \textsc{BOL-AdaptDiv}'s ESOL regret by $3.1\times$ ($0.0792{\to}0.0253 \pm 0.0447$), though it still trails Vanilla \textsc{BOL} ($0.0115$) and GP-BO ($0.0010$) on ESOL while matching Vanilla on Concrete ($0.0051$) and Airfoil ($0.0000$).
+\textbf{Scope and limitations:} Neither the Sherman--Morrison LOO identity nor orthogonal/antithetic Gaussian sampling is a new mathematical contribution; the practical takeaway is negative and cautionary---when using LOO residual inflation in \textsc{BOL} under fixed $\sigma$, $c_t$ must be tightly capped on noisy real data, and on small pools ($N{\le}1503$) standard GP-BO remains stronger and faster.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-Parallel experimental design---from chemical screening to combinatorial engineering---must select a batch of $q$ candidates from large pools of size $N{\gg}q$ under observation noise $\sigma$.
-Classical exact GP batch heuristics such as Kriging Believer \citep{ginsbourger2010kriging,rasmussen2006gaussian,srinivas2010gaussian} hallucinate $q$ sequential updates per round at $O(qNn)$ cost and cannot score sharded pools in one pass.
-Parallel Thompson Sampling \citep{thompson1933likelihood,kandasamy2018parallelised,wilson2020efficiently} decouples batch draws, and \citet{wang2026bol} formalized \textsc{BOL}, a lightweight weight-space Bayesian linear layer that maps inputs through expressive finite bases $\phi{:}\mathbb{R}^d{\to}\mathbb{R}^p$, broadcasts $q$ inflated weight draws $\tilde{w}_{t,b}{=}\mu_t{+}\tau_{t,b}L_tz_{t,b}$ ($\tau_{t,b}^2{=}1{+}cb$) to candidate shards, and merges top-$q$ lists via duplicate-free round-robin in $O(1)$ round.
+Parallel experimental design selects a batch of $q$ candidates per round from pools of size $N{\gg}q$ under observation noise $\sigma$.
+Sequential GP batch heuristics such as Kriging Believer \citep{ginsbourger2010kriging,rasmussen2006gaussian,srinivas2010gaussian} update the surrogate $q$ times per round at $O(qNn)$ cost.
+\citet{wang2026bol} proposed \textsc{BOL}, a weight-space Bayesian linear layer over finite feature maps $\phi{:}\mathbb{R}^d{\to}\mathbb{R}^p$ that broadcasts $q$ inflated weight draws $\tilde{w}_{t,b}{=}\mu_t{+}\tau_{t,b}L_tz_{t,b}$ ($\tau_{t,b}^2{=}1{+}cb$) to candidate shards and merges top-$q$ rankings in $O(1)$ communication round.
 
-Yet two limitations highlighted in Appendix~E of \citet{wang2026bol} remain open:
-\begin{enumerate}[leftmargin=*,nosep]
-  \item \textbf{Fixed hand-tuned inflation $c$:} Proposition~2 of \citet{wang2026bol} shows that surrogate misspecification $\varepsilon$ requires variance inflation scaling as $\varepsilon^2/\sigma^2$. Because $\varepsilon$ is unknown a priori, an under-tuned constant $c$ traps Vanilla \textsc{BOL} in deceptive local optima ($2.8552$ regret in Scenario~B).
-  \item \textbf{Uncorrelated i.i.d.\ weight draws:} Independent draws $z_{t,b}{\sim}\mathcal{N}(0,I_p)$ concentrate near pairwise orthogonality ($\overline{\cos}{\approx}0$, $\bar{\theta}{\approx}90^\circ$) with random angular collisions, yet naive sequential repulsion breaks \textsc{BOL}'s $O(1)$-round sharded decomposability.
-\end{enumerate}
+Appendix~E of \citet{wang2026bol} raised two practical questions: how to set the inflation scale $c$ without prior knowledge of model misspecification $\varepsilon$, and whether batch diversity among weight draws can be increased while preserving $O(1)$-round decomposability.
+In this short technical note (companion implementation \texttt{bol-opt==0.2.1}), we integrate two classical textbook tools into \textsc{BOL}---hat-matrix LOO residual variance estimation (\textsc{BOL-Adapt}) and Haar-QR orthogonalized antipodal sampling (\textsc{BOL-Div} / \textsc{BOL-AdaptDiv})---and evaluate where they help and where they fail on three real public datasets and two synthetic stress tests.
 
-We solve both problems analytically with \textbf{\textsc{BOL-Adapt}}, \textbf{\textsc{BOL-Div}}, and their symmetric antithetic synthesis \textbf{\textsc{BOL-AdaptDiv}} (packaged as \texttt{bol-opt==0.2.1}), and evaluate them across both controlled synthetic stress tests and three real public scientific datasets (MoleculeNet ESOL, UCI Concrete, NASA Airfoil).
+\section{Related Work}
+\label{sec:related}
 
-\section{Background: Weight-Space BOL}
-\label{sec:bg}
+Both mechanisms tested here are well established in the statistics and Bayesian optimization literature rather than new methodology:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Orthogonal and antithetic sampling in kernel methods and BO:} \citet{yu2016orf} introduced Orthogonal Random Features (ORF) and \citet{choromanski2018geometry} analyzed the variance-reduction geometry of Haar-orthogonal random matrices \citep{mezzadri2007generate} relative to i.i.d.\ Random Fourier Features \citep{rahimi2007random}. Antithetic variates are a classical Monte Carlo variance-reduction method \citep{hammersley1956antithetic}. Within parallel Thompson sampling and batch BO \citep{thompson1933likelihood,kandasamy2018parallelised,depalma2019ats,wilson2020efficiently}, quasi-Monte Carlo (QMC) and variance-reduced posterior sampling are standard practice, notably in \textsc{BoTorch} \citep{balandat2020botorch}.
+  \item \textbf{LOO cross-validation and misspecified variance calibration:} The closed-form linear LOO residual formula follows directly from the Sherman--Morrison identity \citep{sherman1950adjustment} and Allen's PRESS statistic \citep{allen1974press}. Analogous virtual-LOO formulas for Kriging and Gaussian processes were derived by \citet{dubrule1983cross} and \citet{sundararajan2001predictive}, and \citet{bachoc2013cross} analyzed LOO cross-validation for covariance and variance estimation under model misspecification. For BO under unknown RKHS misspecification, \citet{bogunovic2021misspecified} established adaptive regret guarantees.
+\end{itemize}
+Our contribution is purely empirical: measuring how these textbook building blocks behave inside \textsc{BOL} on real scientific pools, where uncapped LOO scaling severely over-explores on noisy chemical targets.
 
-Given feature map $\phi{:}\mathbb{R}^d{\to}\mathbb{R}^p$---such as inverse stereographic polynomial expansion $\Psi_m{\circ}P$ \citep[Eqs.~5--6]{wang2026bol}, Random Fourier Features (RFF) $\phi_{\mathrm{RFF}}(x){=}\sqrt{2/D}\cos(\Omega x{+}b)$ \citep{rahimi2007random}, and learnable affine domain priors $f_{\mathrm{prior}}(x){=}A\pi(x){+}B$ \citep[Eq.~8]{wang2026bol}---\textsc{BOL} places prior $w{\sim}\mathcal{N}(\mu_0,\Sigma_0)$ and Gaussian likelihood $y{\mid}\Phi,w{\sim}\mathcal{N}(\Phi w,\sigma^2 I_n)$.
-After $n$ observations $(\Phi_t,y_t)$, the exact Cholesky-stabilized posterior is:
+\section{Background and Integrated Mechanisms}
+\label{sec:method}
+
+Given feature map $\phi{:}\mathbb{R}^d{\to}\mathbb{R}^p$---such as inverse stereographic polynomials $\Psi_m{\circ}P$ \citep[Eqs.~5--6]{wang2026bol}, Random Fourier Features (RFF) \citep{rahimi2007random}, and affine priors \citep[Eq.~8]{wang2026bol}---\textsc{BOL} places prior $w{\sim}\mathcal{N}(\mu_0,\Sigma_0)$ and likelihood $y{\mid}\Phi,w{\sim}\mathcal{N}(\Phi w,\sigma^2 I_n)$, yielding posterior
 \begin{align}
   \Sigma_t &= (\Sigma_0^{-1} + \sigma^{-2}\Phi_t^\top\Phi_t)^{-1}, \qquad L_t L_t^\top = \Sigma_t, \label{eq:post_cov}\\
   \mu_t &= \Sigma_t(\Sigma_0^{-1}\mu_0 + \sigma^{-2}\Phi_t^\top y_t). \label{eq:post_mean}
 \end{align}
-Algorithm~1 of \citet{wang2026bol} draws $Z_t{=}[z_{t,0},\dots,z_{t,q-1}]{\in}\mathbb{R}^{p\times q}$, forms $\tilde{w}_{t,b}{=}\mu_t{+}\sqrt{1{+}cb}\,L_tz_{t,b}$, scores candidate shards via a single GEMM $\Phi_{\mathrm{shard}}\tilde{W}_t$, and merges per-column top-$q$ indices round-robin with exact monolithic-vs-sharded equivalence.
+Algorithm~1 of \citet{wang2026bol} forms $\tilde{w}_{t,b}{=}\mu_t{+}\tau_{t,b}L_tz_{t,b}$, scores candidate shards via $\Phi_{\mathrm{shard}}\tilde{W}_t$, and merges per-column top-$q$ indices round-robin.
 
-\section{Closed-Form Calibration and Antithetic Repulsive Sampling}
-\label{sec:method}
+\subsection{BOL-Adapt: Standard LOO Residual Inflation}
 
-\subsection{BOL-Adapt: Exact $O(np)$ LOO Hat-Matrix Calibration}
+Let $H_t{=}\sigma^{-2}\Phi_t\Sigma_t\Phi_t^\top$ be the Bayesian linear smoother (hat) matrix with diagonal leverages $h_{ii}{=}\sigma^{-2}\|\phi_i^\top L_t\|_2^2{\in}[0,1)$ and predictions $\hat{y}_i{=}\phi_i^\top\mu_t$.
+The following textbook identity \citep{sherman1950adjustment,allen1974press} gives LOO residuals in $O(np)$ post-projection operations without refitting:
 
-To estimate unknown misspecification $\varepsilon_t$ online without cross-validation refits, let $H_t{=}\sigma^{-2}\Phi_t\Sigma_t\Phi_t^\top$ be the Bayesian linear smoother (hat) matrix with diagonal leverages $h_{ii}{=}\sigma^{-2}\|\phi_i^\top L_t\|_2^2{\in}[0,1)$ and in-sample predictions $\hat{y}_i{=}\phi_i^\top\mu_t$.
-
-\begin{theorem}[Exact Bayesian Linear LOO Residual Identity]
+\begin{theorem}[Bayesian Linear LOO Residual Identity (Standard)]
 \label{thm:loo}
-For any symmetric positive-definite prior $\Sigma_0{\succ}0$, prior mean $\mu_0{\in}\mathbb{R}^p$, and noise variance $\sigma^2{>}0$, let $\mu_{t,-i}$ denote the exact posterior mean \eqref{eq:post_mean} fitted on $\mathcal{D}_t\setminus\{(x_i,y_i)\}$. Then for every $i{\in}\{1,\dots,n\}$,
+For any SPD prior $\Sigma_0{\succ}0$, prior mean $\mu_0{\in}\mathbb{R}^p$, and $\sigma^2{>}0$, let $\mu_{t,-i}$ be the posterior mean \eqref{eq:post_mean} fitted on $\mathcal{D}_t\setminus\{(x_i,y_i)\}$. Then for each $i{\in}\{1,\dots,n\}$,
 \begin{equation}
   r_{\mathrm{loo},i} := y_i - \phi_i^\top\mu_{t,-i} = \frac{y_i - \hat{y}_i}{1 - h_{ii}}. \label{eq:loo}
 \end{equation}
 \end{theorem}
 
 \begin{proof}
-Write $A{=}\Sigma_t^{-1}$, $b{=}\Sigma_0^{-1}\mu_0{+}\sigma^{-2}\Phi_t^\top y_t{=}A\mu_t$, $A_{-i}{=}A{-}\sigma^{-2}\phi_i\phi_i^\top$, and $b_{-i}{=}b{-}\sigma^{-2}\phi_i y_i$.
-Since $h_{ii}{=}\sigma^{-2}\phi_i^\top\Sigma_t\phi_i{<}1$ (as $\Sigma_0^{-1}{\succ}0$), the Sherman--Morrison formula \citep{sherman1950adjustment,allen1974press} yields
-$\Sigma_{t,-i}{=}A_{-i}^{-1}{=}\Sigma_t{+}\frac{\sigma^{-2}\Sigma_t\phi_i\phi_i^\top\Sigma_t}{1-h_{ii}}$.
-Multiplying by $b_{-i}{=}A\mu_t{-}\sigma^{-2}\phi_i y_i$ with $\Sigma_t A{=}I_p$ and $\phi_i^\top\mu_t{=}\hat{y}_i$ gives
-$\mu_{t,-i}{=}\mu_t{-}\frac{\sigma^{-2}\Sigma_t\phi_i}{1-h_{ii}}(y_i{-}\hat{y}_i)$.
-Premultiplying by $\phi_i^\top$ gives $\phi_i^\top\mu_{t,-i}{=}\hat{y}_i{-}\frac{h_{ii}}{1-h_{ii}}(y_i{-}\hat{y}_i)$, whence $y_i{-}\phi_i^\top\mu_{t,-i}{=}\frac{y_i-\hat{y}_i}{1-h_{ii}}$.
+Write $A{=}\Sigma_t^{-1}$, $b{=}A\mu_t$, $A_{-i}{=}A{-}\sigma^{-2}\phi_i\phi_i^\top$, and $b_{-i}{=}b{-}\sigma^{-2}\phi_i y_i$.
+Since $h_{ii}{<}1$, Sherman--Morrison gives $\Sigma_{t,-i}{=}A_{-i}^{-1}{=}\Sigma_t{+}\frac{\sigma^{-2}\Sigma_t\phi_i\phi_i^\top\Sigma_t}{1-h_{ii}}$.
+Multiplying by $b_{-i}$ yields $\mu_{t,-i}{=}\mu_t{-}\frac{\sigma^{-2}\Sigma_t\phi_i}{1-h_{ii}}(y_i{-}\hat{y}_i)$; taking the inner product with $\phi_i$ gives Eq.~\eqref{eq:loo}.
 \end{proof}
 
-\paragraph{Complexity and Damped Calibration.}
-Given $L_t$, computing $h_{ii}{=}\sigma^{-2}\|\phi_i^\top L_t\|_2^2$ and $r_{\mathrm{loo},i}$ takes only $O(np)$ post-projection flops.
-Under $y_i{=}\phi_i^\top w^\star{+}\delta(x_i){+}\xi_i$, the excess LOO MSE estimates $\hat{\varepsilon}_t^2{=}\max(0,\overline{r_{\mathrm{loo}}^2}{-}\sigma^2)$, calibrating Proposition~2 online with optional upper damping $c_{\max}$:
+Following Proposition~2 of \citet{wang2026bol}, \textsc{BOL-Adapt} sets an online excess-residual inflation scale with an explicit ceiling $c_{\max}$:
 \begin{equation}
   c_t = \min\!\left(c_{\max},\; \max\!\left(0,\; \frac{\frac{1}{n}\sum_{i=1}^n r_{\mathrm{loo},i}^2 - \sigma^2}{\sigma^2}\right)\right). \label{eq:ct}
 \end{equation}
+As Section~\ref{sec:real_datasets} demonstrates, whenever the assumed $\sigma$ underestimates true target noise or roughness, Eq.~\eqref{eq:ct} drives $c_t$ to $c_{\max}$; leaving $c_{\max}$ loose (e.g.\ $12$) causes severe over-exploration on real data.
 
 \subsection{BOL-Div and Antithetic BOL-AdaptDiv}
 
-To maximize angular coverage while preserving $O(1)$-round decomposability, \textsc{BOL-Div} constructs $Z_t{\in}\mathbb{R}^{p\times q}$ via Haar-uniform orthogonal blocks \citep{mezzadri2007generate,choromanski2018geometry} paired with exact antipodes \citep{owen2013monte}:
-draw $m{=}\lceil q/2\rceil$ orthonormal columns $u_0,\dots,u_{m-1}$ by taking $G{=}QR$ ($G_{ij}{\sim}\mathcal{N}(0,1)$) with Mezzadri's sign correction $Q{\leftarrow}Q\operatorname{diag}(\operatorname{sign}(\operatorname{diag}(R)))$, draw independent radii $\rho_k{\sim}\chi_p$, and set
+To correlate batch draws without breaking $O(1)$-round decomposability, \textsc{BOL-Div} combines Haar-uniform orthogonal columns \citep{mezzadri2007generate} with antithetic pairing \citep{hammersley1956antithetic}: draw $m{=}\lceil q/2\rceil$ orthonormal columns $u_0,\dots,u_{m-1}$ via sign-corrected QR of a Gaussian matrix, draw independent radii $\rho_k{\sim}\chi_p$, and set
 \begin{equation}
   z_{t,2k} = \rho_k u_k, \qquad z_{t,2k+1} = -\rho_k u_k \quad (k{=}0,\dots,m{-}1). \label{eq:antipodal}
 \end{equation}
-\textbf{\textsc{BOL-AdaptDiv}} combines Eqs.~\eqref{eq:ct}--\eqref{eq:antipodal} with symmetric pair-matched inflation (Algorithm~\ref{alg:adaptdiv}):
+\textsc{BOL-AdaptDiv} pairs Eqs.~\eqref{eq:ct}--\eqref{eq:antipodal} with symmetric per-pair inflation (Algorithm~\ref{alg:adaptdiv}):
 \begin{equation}
   \tau_{t,2k}^2 = \tau_{t,2k+1}^2 = 1 + c_t k, \qquad \tilde{w}_{t,b} = \mu_t + \tau_{t,b} L_t z_{t,b}. \label{eq:sym_tau}
 \end{equation}
+The following properties are immediate algebraic consequences of Eqs.~\eqref{eq:antipodal}--\eqref{eq:sym_tau}.
 
-\begin{theorem}[Marginals, Angular Repulsion, and Zero Mean Drift]
+\begin{theorem}[Marginals, Pairwise Angle, and Centered Batch Mean]
 \label{thm:div}
 Let $Z_t{\in}\mathbb{R}^{p\times q}$ follow Eq.~\eqref{eq:antipodal} with even $q{\le}2p$. Then:
 \begin{enumerate}[label=(\roman*),leftmargin=*,nosep]
-  \item \textbf{Exact Gaussian marginals:} $z_{t,b}{\sim}\mathcal{N}(0,I_p)$ marginally, so $\tilde{w}_{t,b}{\sim}\mathcal{N}(\mu_t,\tau_{t,b}^2\Sigma_t)$.
-  \item \textbf{Optimal negative correlation:} Normalized columns achieve exact mean pairwise cosine and angle
+  \item $z_{t,b}{\sim}\mathcal{N}(0,I_p)$ marginally, so $\tilde{w}_{t,b}{\sim}\mathcal{N}(\mu_t,\tau_{t,b}^2\Sigma_t)$.
+  \item Normalized columns satisfy
   \begin{equation}
     \overline{\cos}(Z_t) = -\frac{1}{q-1}, \qquad \bar{\theta}(Z_t) = 90^\circ\!\left(1 + \frac{1}{q-1}\right), \label{eq:angle}
   \end{equation}
-  giving $\bar{\theta}{=}96.0^\circ$ ($q{=}16$) and $102.86^\circ$ ($q{=}8$).
-  \item \textbf{Exact zero posterior mean drift (\textsc{BOL-AdaptDiv}):} Under \eqref{eq:sym_tau}, $\frac{1}{q}\sum_{b=0}^{q-1} \tilde{w}_{t,b} = \mu_t$ identically.
-  \item \textbf{$O(1)$-round decomposability:} Sharded scoring transmits only $\tilde{W}_t{\in}\mathbb{R}^{p\times q}$ and matches monolithic selection identically.
+  giving $96.0^\circ$ ($q{=}16$) and $102.86^\circ$ ($q{=}8$).
+  \item Under \eqref{eq:sym_tau}, $\frac{1}{q}\sum_{b=0}^{q-1} \tilde{w}_{t,b} = \mu_t$.
+  \item Sharded scoring still requires $O(1)$ broadcast of $\tilde{W}_t{\in}\mathbb{R}^{p\times q}$.
 \end{enumerate}
 \end{theorem}
 
 \begin{proof}
-(i)~By \citet{mezzadri2007generate}, sign-corrected QR yields Haar-uniform $u_k{\in}\mathbb{S}^{p-1}$ (and $-u_k{\in}\mathbb{S}^{p-1}$); scaling by $\rho_k{\sim}\chi_p$ yields $\mathcal{N}(0,I_p)$.
-(ii)~Among $\binom{q}{2}$ column pairs, $q/2$ antipodal pairs have cosine $-1$ ($180^\circ$) and all others are orthogonal ($0$, $90^\circ$), giving \eqref{eq:angle}.
-(iii)~For each pair $(2k,2k{+}1)$, $\tau_{t,2k}{=}\tau_{t,2k+1}$ and $z_{t,2k+1}{=}-z_{t,2k}$ cancel identically.
-(iv)~$\tilde{W}_t$ is formed solely on the coordinator before shard broadcast.
+(i)~Sign-corrected QR produces Haar-uniform $u_k{\in}\mathbb{S}^{p-1}$ \citep{mezzadri2007generate}, and independent $\chi_p$ radial scaling recovers $\mathcal{N}(0,I_p)$.
+(ii)~Among $\binom{q}{2}$ pairs, $q/2$ antipodal pairs have cosine $-1$ ($180^\circ$) and all remaining pairs are orthogonal ($0$, $90^\circ$), giving \eqref{eq:angle}.
+(iii)~Each pair $(2k, 2k{+}1)$ has equal $\tau_{t,2k}{=}\tau_{t,2k+1}$ and opposite $z_{t,2k+1}{=}-z_{t,2k}$.
+(iv)~$\tilde{W}_t$ is formed on the coordinator prior to broadcast.
 \end{proof}
 
 \begin{algorithm}[t]
-\caption{\textsc{BOL-AdaptDiv}: Self-Calibrated Antithetic Batch BO}
+\caption{\textsc{BOL-AdaptDiv}: Capped LOO + Antithetic Batch BO}
 \label{alg:adaptdiv}
 \begin{algorithmic}[1]
-\Require Observations $(\Phi_t,y_t)$, noise $\sigma$, batch size $q$, ceiling $c_{\max}$, shards $\{\Phi^{(s)}\}$.
-\State Fit exact Cholesky posterior $(\mu_t,\Sigma_t,L_t)$ via Eqs.~\eqref{eq:post_cov}--\eqref{eq:post_mean}.
+\Require Observations $(\Phi_t,y_t)$, noise $\sigma$, batch size $q$, cap $c_{\max}$, shards $\{\Phi^{(s)}\}$.
+\State Fit Cholesky posterior $(\mu_t,\Sigma_t,L_t)$ via Eqs.~\eqref{eq:post_cov}--\eqref{eq:post_mean}.
 \State Compute $h_{ii}{=}\sigma^{-2}\|\phi_i^\top L_t\|_2^2$ and $r_{\mathrm{loo},i}{=}(y_i{-}\phi_i^\top\mu_t)/(1{-}h_{ii})$.
 \State Set $c_t \gets \operatorname{clip}((\overline{r_{\mathrm{loo}}^2}-\sigma^2)/\sigma^2,\, 0,\, c_{\max})$ (or $c_{\mathrm{fallback}}$ if $n{<}2$).
-\State Sample Mezzadri Haar-QR antipodal $Z_t{\in}\mathbb{R}^{p\times q}$ via Eq.~\eqref{eq:antipodal}; form $\tilde{w}_{t,b}{=}\mu_t{+}\sqrt{1{+}c_t\lfloor b/2\rfloor}\,L_t z_{t,b}$.
+\State Sample Haar-QR antipodal $Z_t{\in}\mathbb{R}^{p\times q}$ via Eq.~\eqref{eq:antipodal}; form $\tilde{w}_{t,b}{=}\mu_t{+}\sqrt{1{+}c_t\lfloor b/2\rfloor}\,L_t z_{t,b}$.
 \State Broadcast $\tilde{W}_t$ to shards; collect per-column top-$q$; merge round-robin \citep[Alg.~1]{wang2026bol}.
 \end{algorithmic}
 \end{algorithm}
 
-\section{Synthetic Stress-Test Evaluation}
+\section{Real Scientific Dataset Evaluation (10 Seeds)}
+\label{sec:real_datasets}
+
+We evaluate seven methods across $10$ seeds ($n_{\mathrm{init}}{=}12$, $q{=}8$, $10$ rounds, $192$ RBF RFF + bias, $\sigma{=}0.22$, standardized targets) on three public experimental design pools:
+(1)~\textbf{MoleculeNet ESOL} \citep{delaney2004esol,wu2018moleculenet}: $N{=}1128$ molecules, $d{=}18$ (5 physical + 13 SMILES descriptors, excluding the pre-computed solubility column; raw optimum $1.58$\,log\,mol/L);
+(2)~\textbf{UCI Concrete Strength} \citep{yeh1998concrete}: $N{=}1030$ mixtures, $d{=}8$ (raw optimum $82.6$\,MPa); and
+(3)~\textbf{NASA Airfoil Self-Noise} \citep{brooks1989airfoil}: $N{=}1503$ wind-tunnel points, $d{=}5$ (maximizing negative sound pressure; raw optimum $-103.38$\,dB).
+
+\begin{figure*}[t]
+  \centering
+  \input{figures/fig3_real_datasets.tex}
+  \caption{\textbf{Real public dataset evaluation (10 seeds, $q{=}8$, 10 rounds; \texttt{runpod/runpod\_results/bol\_real\_results.json}).} (a)~Mean $\pm$ SD final simple regret on ESOL, Concrete, and Airfoil: GP-BO (Kriging Believer) is strongest on ESOL ($0.0010$) and ties on Concrete and Airfoil (where all non-random methods saturate at $0.0000$). (b)~ESOL LOO over-inflation: uncapped \textsc{BOL-Adapt} ($c_t{=}11.33$, regret $0.1770$) degrades $\sim 15\times$ vs.\ Vanilla \textsc{BOL} ($0.0115$); capping \textsc{BOL-AdaptDiv} at $c_{\max}{=}2.0$ cuts its regret $3.1\times$ ($0.0792{\to}0.0253$), though it still trails Vanilla and GP-BO.}
+  \label{fig:real_ds}
+\end{figure*}
+
+\begin{table*}[t]
+  \centering
+  \caption{10-seed real scientific dataset benchmark (standardized final simple regret mean $\pm$ SD, mean $c_t$, and hypothesis angle $\bar{\theta}$ for $q{=}8$; \texttt{runpod/runpod\_results/bol\_real\_results.json}). GP-BO wins ESOL and ties Concrete/Airfoil; Airfoil is saturated at $0.0000$ for all non-random methods; uncapped \textsc{BOL-Adapt} fails on ESOL ($0.1770$).}
+  \label{tab:real_datasets}
+  \scriptsize
+  \setlength{\tabcolsep}{4.0pt}
+  \begin{tabular}{@{}lcccccc@{}}
+    \toprule
+    & \multicolumn{2}{c}{\textbf{MoleculeNet ESOL ($N{=}1128, d{=}18$)}} & \multicolumn{2}{c}{\textbf{UCI Concrete ($N{=}1030, d{=}8$)}} & \multicolumn{2}{c}{\textbf{NASA Airfoil ($N{=}1503, d{=}5$)}} \\
+    \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+    \textbf{Method} & \textbf{Regret (Mean $\pm$ SD)} & \textbf{Mean $c_t$ ($\bar{\theta}$)} & \textbf{Regret (Mean $\pm$ SD)} & \textbf{Mean $c_t$ ($\bar{\theta}$)} & \textbf{Regret (Mean $\pm$ SD)} & \textbf{Mean $c_t$ ($\bar{\theta}$)} \\
+    \midrule
+    Random Search & $0.3057 \pm 0.1742$ & --- & $0.2651 \pm 0.1237$ & --- & $0.6151 \pm 0.1944$ & --- \\
+    \textbf{GP-BO (Kriging Believer)} & $\mathbf{0.0010 \pm 0.0019}$ & --- & $\mathbf{0.0000 \pm 0.0000}$ & --- & $0.0000 \pm 0.0000$ & --- \\
+    Vanilla \textsc{BOL} ($c{=}0.5$) & $0.0115 \pm 0.0344$ & 0.50 ($90.0^\circ$) & $0.0051 \pm 0.0153$ & 0.50 ($90.0^\circ$) & $0.0000 \pm 0.0000$ & 0.50 ($90.0^\circ$) \\
+    \textsc{BOL-Adapt} ($c_{\max}{=}12$) & $0.1770 \pm 0.0978$ & 11.33 ($90.0^\circ$) & $0.0195 \pm 0.0441$ & 11.46 ($90.0^\circ$) & $0.0000 \pm 0.0000$ & 10.36 ($90.0^\circ$) \\
+    \textsc{BOL-Div} ($c{=}0.5$) & $0.0138 \pm 0.0336$ & 0.50 ($102.9^\circ$) & $\mathbf{0.0000 \pm 0.0000}$ & 0.50 ($102.9^\circ$) & $0.0000 \pm 0.0000$ & 0.50 ($102.9^\circ$) \\
+    \textsc{BOL-AdaptDiv} ($c_{\max}{=}12$) & $0.0792 \pm 0.0975$ & 10.71 ($102.9^\circ$) & $0.0051 \pm 0.0153$ & 11.51 ($102.9^\circ$) & $0.0000 \pm 0.0000$ & 9.58 ($102.9^\circ$) \\
+    \textsc{BOL-AdaptDiv} ($c_{\max}{=}2.0$) & $0.0253 \pm 0.0447$ & 1.99 ($102.9^\circ$) & $0.0051 \pm 0.0153$ & 2.00 ($102.9^\circ$) & $0.0000 \pm 0.0000$ & 2.00 ($102.9^\circ$) \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+Table~\ref{tab:real_datasets} and Figure~\ref{fig:real_ds} establish four clear empirical conclusions:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{GP-BO beats every BOL variant on ESOL and runs faster at $N{\le}1503$:} GP-BO achieves $0.0010 \pm 0.0019$ on ESOL (vs.\ Vanilla \textsc{BOL} $0.0115$ and \textsc{BOL-Div} $0.0138$), ties \textsc{BOL-Div} on Concrete ($0.0000 \pm 0.0000$), ties all non-random methods on Airfoil ($0.0000 \pm 0.0000$), and runs in $0.23\text{--}0.24$\,s vs.\ $0.40\text{--}0.54$\,s for $p{=}193$ RFF \textsc{BOL} ($0.48\times\text{--}0.57\times$ relative speed).
+  \item \textbf{Airfoil is saturated:} Every non-random method reaches $0.0000 \pm 0.0000$ on Airfoil (vs.\ Random Search $0.6151 \pm 0.1944$), so Airfoil does not differentiate between BOL variants or GP-BO.
+  \item \textbf{Uncapped LOO inflation fails on ESOL ($\sim 15\times$ worse than Vanilla):} Against fixed $\sigma{=}0.22$, noisy chemical residuals estimate $\hat{\varepsilon}{\approx}0.84\text{--}0.90$, pushing $c_t$ to $11.33$ (\textsc{BOL-Adapt}) and $10.71$ (\textsc{BOL-AdaptDiv}). This over-explores severely, raising ESOL regret to $0.1770 \pm 0.0978$ ($\sim 15.4\times$ Vanilla's $0.0115$) and $0.0792 \pm 0.0975$ (still $6.9\times$ Vanilla; Concrete also worsens under \textsc{BOL-Adapt} from $0.0051$ to $0.0195$).
+  \item \textbf{Tight capping ($c_{\max}{=}2.0$) mitigates over-exploration, but does not beat Vanilla on ESOL:} Capping \textsc{BOL-AdaptDiv} at $c_{\max}{=}2.0$ (mean $c_t{=}1.99$ on ESOL, $2.00$ on Concrete/Airfoil) cuts ESOL regret by $3.1\times$ relative to uncapped \textsc{BOL-AdaptDiv} ($0.0792{\to}0.0253 \pm 0.0447$) and matches Vanilla on Concrete ($0.0051$), yet still underperforms Vanilla \textsc{BOL} ($0.0115$), \textsc{BOL-Div} ($0.0138$), and GP-BO ($0.0010$) on ESOL. On Concrete, \textsc{BOL-Div} ($c{=}0.5$) improves slightly over Vanilla ($0.0000$ vs.\ $0.0051$, $10/10$ vs.\ $9/10$ optimum hits), matching GP-BO.
+\end{enumerate}
+
+\section{Synthetic Stress-Test Comparison}
 \label{sec:exp}
 
-We evaluate six methods ($q{=}16$, $n_{\mathrm{init}}{=}16$, $10$ rounds; \texttt{benchmark\_results.json} and \texttt{supplemental\_metrics.json}) on:
-\textbf{Scenario~A (High-$D$ Multimodal:} $N{=}4000, d{=}24, \sigma{=}0.25, f^*{=}4.4583$, RBF RFF $D{=}256{+}1$) and
-\textbf{Scenario~B (Misspecified Non-Stationary:} $N{=}3200, d{=}16, \sigma{=}0.22, f^*{=}4.9419$, deceptive hill + rare $3\%$ sharp global peak, stereographic $\Psi_2{\circ}P$ + learnable prior).
+For contrast with real tabular pools, we include two synthetic pools ($q{=}16$, $n_{\mathrm{init}}{=}16$, $10$ rounds) constructed specifically to stress high-dimensional multimodality and severe misspecification:
+\textbf{Scenario~A} ($N{=}4000, d{=}24, \sigma{=}0.25, f^*{=}4.4583$, RBF RFF $D{=}256{+}1$) and
+\textbf{Scenario~B} ($N{=}3200, d{=}16, \sigma{=}0.22, f^*{=}4.9419$, deceptive hill + $3\%$ sharp peak, stereographic $\Psi_2{\circ}P$ + learnable prior).
 
 \begin{figure*}[t]
   \centering
   \input{figures/fig1_regret_curves.tex}
-  \caption{\textbf{Synthetic batch BO regret trajectories} ($q{=}16$, 10 rounds; \texttt{benchmark\_results.json}). (a)~On high-$D$ Scenario~A, \textsc{BOL-Div} cuts final regret $3.0\times$ vs.\ Vanilla \textsc{BOL} ($0.3428$ vs.\ $1.0313$). (b)~On misspecified Scenario~B, Vanilla \textsc{BOL} ($2.8552$) and GP-BO ($3.1403$) stay trapped on the deceptive hill while \textsc{BOL-AdaptDiv} and \textsc{BOL-Adapt} reach \textbf{0.0000} exact global regret.}
+  \caption{\textbf{Synthetic batch BO regret trajectories} ($q{=}16$, 10 rounds; \texttt{benchmark\_results.json}). (a)~Single-seed Scenario~A ($N{=}4000, d{=}24$). (b)~Constructed misspecified Scenario~B ($N{=}3200, d{=}16$), where under-tuned Vanilla \textsc{BOL} ($c{=}0.1$) and GP-BO remain trapped on a deceptive local hill while high-$c_t$ adaptive inflation escapes.}
   \label{fig:regret}
 \end{figure*}
 
 \begin{table*}[t]
   \centering
-  \caption{Primary synthetic benchmark snapshot (\texttt{benchmark\_results.json}; Scenario~A: seed~42, Scenario~B: seed~30).}
+  \caption{Single-seed synthetic stress-test snapshot (\texttt{benchmark\_results.json}; Scenario~A: seed~42, Scenario~B: seed~30). Wall-clock speedups vs.\ GP-BO reflect single-run CPU timings at $N{\ge}3200, q{=}16$.}
   \label{tab:primary}
   \scriptsize
   \setlength{\tabcolsep}{4.0pt}
@@ -189,20 +230,20 @@ We evaluate six methods ($q{=}16$, $n_{\mathrm{init}}{=}16$, $10$ rounds; \textt
     \textbf{Scenario} & \textbf{Method} & \textbf{Final Regret ($\downarrow$)} & \textbf{Best $f$ ($\uparrow$)} & \textbf{Batch Div.\ ($L_2$)} & \textbf{Speedup vs.\ GP} & \textbf{Mean $c_t$ ($\hat{\varepsilon}$)} & \textbf{Hyp.\ $\bar{\theta}$ ($\overline{\cos}$)} \\
     \midrule
     \multirow{6}{*}{\shortstack[l]{Scenario~A\\High-$D$ Multimodal\\($N{=}4000, d{=}24$)}}
-      & Random Search & 1.6571 & 2.8012 & 3.940 & 144.2$\times$ & --- & --- \\
+      & Random Search & 1.6571 & 2.8012 & 3.940 & 224.5$\times$ & --- & --- \\
       & GP-BO (Kriging Believer) & 1.5989 & 2.8594 & 3.110 & 1.00$\times$ & --- & --- \\
-      & Vanilla \textsc{BOL} ($c{=}0.5$) & 1.0313 & 3.4269 & 3.656 & 3.44$\times$ & 0.50 (---) & $90.0^\circ$ ($+0.000$) \\
-      & \textsc{BOL-Adapt} & 1.3553 & 3.1029 & \textbf{4.161} & 3.64$\times$ & 11.09 (0.830) & $89.9^\circ$ ($+0.001$) \\
-      & \textbf{\textsc{BOL-Div}} & \textbf{0.3428} & \textbf{4.1155} & 3.565 & \textbf{3.71$\times$} & 0.50 (---) & $\mathbf{96.0^\circ}$ ($\mathbf{-0.067}$) \\
-      & \textsc{BOL-AdaptDiv} & 1.2798 & 3.1784 & 4.054 & 3.54$\times$ & 8.52 (0.724) & $\mathbf{96.0^\circ}$ ($\mathbf{-0.067}$) \\
+      & Vanilla \textsc{BOL} ($c{=}0.5$) & 1.0313 & 3.4269 & 3.656 & 3.26$\times$ & 0.50 (---) & $90.0^\circ$ ($+0.000$) \\
+      & \textsc{BOL-Adapt} & 1.3553 & 3.1029 & 4.161 & 3.74$\times$ & 11.09 (0.830) & $89.9^\circ$ ($+0.001$) \\
+      & \textsc{BOL-Div} & 0.3428 & 4.1155 & 3.565 & 3.57$\times$ & 0.50 (---) & $96.0^\circ$ ($-0.067$) \\
+      & \textsc{BOL-AdaptDiv} & 1.2798 & 3.1784 & 4.054 & 3.50$\times$ & 8.52 (0.724) & $96.0^\circ$ ($-0.067$) \\
     \midrule
     \multirow{6}{*}{\shortstack[l]{Scenario~B\\Misspecified\\($N{=}3200, d{=}16$)}}
-      & Random Search & 0.9037 & 4.0382 & 3.289 & 149.5$\times$ & --- & --- \\
+      & Random Search & 0.9037 & 4.0382 & 3.289 & 133.6$\times$ & --- & --- \\
       & GP-BO (Kriging Believer) & 3.1403 & 1.8016 & 3.715 & 1.00$\times$ & --- & --- \\
-      & Vanilla \textsc{BOL} ($c{=}0.1$) & 2.8552 & 2.0867 & 2.070 & 4.55$\times$ & 0.10 (---) & $89.8^\circ$ ($+0.004$) \\
-      & \textbf{\textsc{BOL-Adapt}} & \textbf{0.0000} & \textbf{4.9419} & 2.778 & \textbf{4.26$\times$} & 11.28 (0.722) & $90.1^\circ$ ($-0.002$) \\
-      & \textsc{BOL-Div} ($c{=}0.5$) & 0.0989 & 4.8430 & 2.207 & 4.41$\times$ & 0.50 (---) & $\mathbf{96.0^\circ}$ ($\mathbf{-0.067}$) \\
-      & \textbf{\textsc{BOL-AdaptDiv}} & \textbf{0.0000} & \textbf{4.9419} & 2.375 & \textbf{3.94$\times$} & 7.12 (0.579) & $\mathbf{96.0^\circ}$ ($\mathbf{-0.067}$) \\
+      & Vanilla \textsc{BOL} ($c{=}0.1$) & 2.8552 & 2.0867 & 2.070 & 4.98$\times$ & 0.10 (---) & $89.8^\circ$ ($+0.004$) \\
+      & \textsc{BOL-Adapt} & 0.0000 & 4.9419 & 2.778 & 4.39$\times$ & 11.28 (0.722) & $90.1^\circ$ ($-0.002$) \\
+      & \textsc{BOL-Div} ($c{=}0.5$) & 0.0989 & 4.8430 & 2.207 & 4.35$\times$ & 0.50 (---) & $96.0^\circ$ ($-0.067$) \\
+      & \textsc{BOL-AdaptDiv} & 0.0000 & 4.9419 & 2.375 & 5.30$\times$ & 7.12 (0.579) & $96.0^\circ$ ($-0.067$) \\
     \bottomrule
   \end{tabular}
 \end{table*}
@@ -210,16 +251,13 @@ We evaluate six methods ($q{=}16$, $n_{\mathrm{init}}{=}16$, $10$ rounds; \textt
 \begin{figure*}[t]
   \centering
   \input{figures/fig2_adaptive_ct_and_seeds.tex}
-  \caption{\textbf{Self-calibration dynamics and 5-seed synthetic robustness.} (a)~LOO residuals spike $c_t$ at round~2 on misspecified Scenario~B ($2.94{\to}19.32$ for \textsc{BOL-Adapt}; $2.81{\to}12.10$ for \textsc{BOL-AdaptDiv}). (b)~Across seeds $0\text{--}4$, \textsc{BOL-AdaptDiv} excels in both regimes ($0.8237$ Scen.~A; $0.3199$ with $4/5$ exact hits on Scen.~B).}
+  \caption{\textbf{Synthetic LOO calibration dynamics and 5-seed variance.} (a)~In constructed Scenario~B, LOO residuals spike $c_t$ at round~2 ($2.94{\to}19.32$ for \textsc{BOL-Adapt}; $2.81{\to}12.10$ for \textsc{BOL-AdaptDiv}). (b)~Across synthetic seeds $0\text{--}4$, high $c_t$ helps escape Scenario~B's deceptive hill ($4/5$ optimum hits for \textsc{BOL-AdaptDiv}) while hurting Scenario~A under \textsc{BOL-Adapt} ($1.5843$ vs.\ Vanilla $1.0850$).}
   \label{fig:ct_seeds}
 \end{figure*}
 
-Tables~\ref{tab:primary}--\ref{tab:seeds} and Figures~\ref{fig:regret}--\ref{fig:ct_seeds} show clean regime complementarity: \textsc{BOL-Div} cuts Scenario~A regret $3.0\times$ ($0.3428$, $3.71\times$ faster than GP-BO), while \textsc{BOL-Adapt} and \textsc{BOL-AdaptDiv} drive misspecified Scenario~B regret from $2.8552$ to \textbf{0.0000} ($4.26\times$/$3.94\times$ faster than GP-BO).
-Across 5 sequential seeds ($0\text{--}4$; Table~\ref{tab:seeds}), \textsc{BOL-AdaptDiv} balances both regimes ($0.8237$ on Scenario~A; \textbf{0.3199} with \textbf{4/5} exact hits on Scenario~B).
-
 \begin{table}[t]
   \centering
-  \caption{5-seed synthetic robustness (seeds $0\text{--}4$, mean $\pm$ SD regret and exact $f^*$ hits; \texttt{supplemental\_metrics.json}).}
+  \caption{5-seed synthetic summary (seeds $0\text{--}4$, mean $\pm$ SD regret and optimum hits; \texttt{papers/supplemental\_metrics.json}).}
   \label{tab:seeds}
   \scriptsize
   \setlength{\tabcolsep}{3.4pt}
@@ -231,67 +269,36 @@ Across 5 sequential seeds ($0\text{--}4$; Table~\ref{tab:seeds}), \textsc{BOL-Ad
     GP-BO (KB) & $1.1937 \pm 0.9774$ & $2.7517 \pm 0.1549$ & 0/5 \\
     Vanilla \textsc{BOL} & $1.0850 \pm 0.8040$ & $2.6361 \pm 0.1570$ & 0/5 \\
     \textsc{BOL-Adapt} & $1.5843 \pm 0.9987$ & $0.6163 \pm 0.9818$ & 1/5 \\
-    \textsc{BOL-Div} & $\mathbf{0.7651 \pm 0.8760}$ & $1.5221 \pm 1.2468$ & 2/5 \\
-    \textbf{\textsc{BOL-AdaptDiv}} & $\mathbf{0.8237 \pm 0.9070}$ & $\mathbf{0.3199 \pm 0.6398}$ & \textbf{4/5} \\
+    \textsc{BOL-Div} & $0.7651 \pm 0.8760$ & $1.5221 \pm 1.2468$ & 2/5 \\
+    \textsc{BOL-AdaptDiv} & $0.8237 \pm 0.9070$ & $0.3199 \pm 0.6398$ & 4/5 \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\section{Real Scientific Dataset Validation (10 Seeds)}
-\label{sec:real_datasets}
-
-To test \texttt{bol-opt} beyond synthetic pools, we benchmark seven methods across \textbf{10 independent seeds} ($n_{\mathrm{init}}{=}12$, $q{=}8$, $10$ rounds, $192$ RBF RFF + bias, $\sigma{=}0.22$, standardized targets; \texttt{bol\_real\_results.json}) on three real public experimental design datasets:
-(1)~\textbf{MoleculeNet ESOL} \citep{delaney2004esol,wu2018moleculenet}: $N{=}1128$ real organic molecules, $d{=}18$ (5 physical descriptors + 13 SMILES descriptors, excluding the predicted solubility column to prevent leakage; raw optimum $1.58$\,log\,mol/L);
-(2)~\textbf{UCI Concrete Strength} \citep{yeh1998concrete}: $N{=}1030$ real concrete formulations, $d{=}8$ (raw optimum $82.6$\,MPa); and
-(3)~\textbf{NASA Airfoil Self-Noise} \citep{brooks1989airfoil}: $N{=}1503$ wind-tunnel assays, $d{=}5$ (maximizing negative sound pressure; raw optimum $-103.38$\,dB).
-
-\begin{figure*}[t]
-  \centering
-  \input{figures/fig3_real_datasets.tex}
-  \caption{\textbf{Real public scientific dataset validation (10 seeds, $q{=}8$, 10 rounds; \texttt{bol\_real\_results.json}).} (a)~Mean $\pm$ SD final simple regret on MoleculeNet ESOL ($N{=}1128, d{=}18$), UCI Concrete ($N{=}1030, d{=}8$), and NASA Airfoil ($N{=}1503, d{=}5$): \textsc{BOL-Div} achieves exact \textbf{0.0000} on Concrete and Airfoil ($0.0138$ on ESOL vs.\ Random $0.3057$). (b)~Honest LOO over-inflation trade-off on ESOL: unconstrained \textsc{BOL-Adapt} ($c_t{=}11.33$, regret $0.1770$) and \textsc{BOL-AdaptDiv} ($c_t{=}10.71$, regret $0.0792$) over-explore on noisy real targets, whereas \textbf{damped \textsc{BOL-AdaptDiv} ($c_{\max}{=}2.0$, $c_t{=}1.99$)} cuts ESOL regret \textbf{3.1$\times$} ($0.0792 \to 0.0253$) while preserving exact Concrete/Airfoil performance.}
-  \label{fig:real_ds}
-\end{figure*}
-
-\begin{table*}[t]
-  \centering
-  \caption{10-seed real scientific dataset benchmark (standardized final simple regret mean $\pm$ SD, mean $c_t$, and hypothesis angle $\bar{\theta}$ for $q{=}8$; exact values from \texttt{bol\_real\_results.json}). \textsc{BOL-Div} hits 10/10 exact optima on Concrete and Airfoil; damping $c_{\max}{=}2.0$ cuts ESOL regret \textbf{3.1$\times$} vs.\ unconstrained \textsc{BOL-AdaptDiv}.}
-  \label{tab:real_datasets}
-  \scriptsize
-  \setlength{\tabcolsep}{4.0pt}
-  \begin{tabular}{@{}lcccccc@{}}
-    \toprule
-    & \multicolumn{2}{c}{\textbf{MoleculeNet ESOL ($N{=}1128, d{=}18$)}} & \multicolumn{2}{c}{\textbf{UCI Concrete ($N{=}1030, d{=}8$)}} & \multicolumn{2}{c}{\textbf{NASA Airfoil ($N{=}1503, d{=}5$)}} \\
-    \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
-    \textbf{Method} & \textbf{Regret (Mean $\pm$ SD)} & \textbf{Mean $c_t$ ($\bar{\theta}$)} & \textbf{Regret (Mean $\pm$ SD)} & \textbf{Mean $c_t$ ($\bar{\theta}$)} & \textbf{Regret (Mean $\pm$ SD)} & \textbf{Mean $c_t$ ($\bar{\theta}$)} \\
-    \midrule
-    Random Search & $0.3057 \pm 0.1742$ & --- & $0.2651 \pm 0.1237$ & --- & $0.6151 \pm 0.1944$ & --- \\
-    GP-BO (Kriging Believer) & $0.0010 \pm 0.0019$ & --- & $0.0000 \pm 0.0000$ & --- & $0.0000 \pm 0.0000$ & --- \\
-    Vanilla \textsc{BOL} ($c{=}0.5$) & $0.0115 \pm 0.0344$ & 0.50 ($90.0^\circ$) & $0.0051 \pm 0.0153$ & 0.50 ($90.0^\circ$) & $0.0000 \pm 0.0000$ & 0.50 ($90.0^\circ$) \\
-    \textsc{BOL-Adapt} ($c_{\max}{=}12$) & $0.1770 \pm 0.0978$ & 11.33 ($90.0^\circ$) & $0.0195 \pm 0.0441$ & 11.46 ($90.0^\circ$) & $0.0000 \pm 0.0000$ & 10.36 ($90.0^\circ$) \\
-    \textbf{\textsc{BOL-Div} ($c{=}0.5$)} & $\mathbf{0.0138 \pm 0.0336}$ & 0.50 ($102.9^\circ$) & $\mathbf{0.0000 \pm 0.0000}$ & 0.50 ($102.9^\circ$) & $\mathbf{0.0000 \pm 0.0000}$ & 0.50 ($102.9^\circ$) \\
-    \textsc{BOL-AdaptDiv} ($c_{\max}{=}12$) & $0.0792 \pm 0.0975$ & 10.71 ($102.9^\circ$) & $0.0051 \pm 0.0153$ & 11.51 ($102.9^\circ$) & $0.0000 \pm 0.0000$ & 9.58 ($102.9^\circ$) \\
-    \textbf{\textsc{BOL-AdaptDiv} ($c_{\max}{=}2.0$)} & $\mathbf{0.0253 \pm 0.0447}$ & 1.99 ($102.9^\circ$) & $\mathbf{0.0051 \pm 0.0153}$ & 2.00 ($102.9^\circ$) & $\mathbf{0.0000 \pm 0.0000}$ & 2.00 ($102.9^\circ$) \\
-    \bottomrule
-  \end{tabular}
-\end{table*}
-
-Table~\ref{tab:real_datasets} and Figure~\ref{fig:real_ds} yield three concrete real-world findings:
-\begin{enumerate}[leftmargin=*,nosep]
-  \item \textbf{Strong Real-Dataset Convergence of \textsc{BOL-Div}:} Across all 10 seeds, \textsc{BOL-Div} hits \textbf{0.0000 $\pm$ 0.0000} (10/10 exact optimum) on both UCI Concrete ($82.6$\,MPa, beating Vanilla \textsc{BOL}'s $0.0051$) and NASA Airfoil ($-103.38$\,dB), and achieves $0.0138 \pm 0.0336$ on MoleculeNet ESOL ($22\times$ below Random Search $0.3057$) while verifying Theorem~\ref{thm:div}(ii) exactly at $q{=}8$ ($\bar{\theta}{=}102.86^\circ$ vs.\ $90.04^\circ$).
-  \item \textbf{Honest Real-World LOO Over-Inflation Finding on ESOL:} On noisy, rugged real chemical measurements (ESOL), LOO residuals estimate $\hat{\varepsilon}{\approx}0.84\text{--}0.90$ against fixed $\sigma{=}0.22$, driving unconstrained $c_t$ to $11.33$ (\textsc{BOL-Adapt}) and $10.71$ (\textsc{BOL-AdaptDiv}). This over-explores compared to Vanilla \textsc{BOL} ($0.0115$), raising ESOL regret to $0.1770$ and $0.0792$. Notice that antithetic pairing already cuts \textsc{BOL-Adapt}'s ESOL error by $2.2\times$ ($0.1770{\to}0.0792$).
-  \item \textbf{Damped \textsc{BOL-AdaptDiv} ($c_{\max}{=}2.0$) Resolves Over-Exploration:} Capping $c_t$ at $c_{\max}{=}2.0$ (mean $c_t{=}1.99$ on ESOL, $2.00$ on Concrete/Airfoil) slashes ESOL regret by \textbf{3.1$\times$} ($0.0792 \to \mathbf{0.0253}$, $7.0\times$ below unconstrained \textsc{BOL-Adapt}) while maintaining $0.0051$ on Concrete ($90\%$ win/tie vs.\ Vanilla) and \textbf{0.0000} on Airfoil ($100\%$ win/tie).
-\end{enumerate}
+As Tables~\ref{tab:primary}--\ref{tab:seeds} and Figures~\ref{fig:regret}--\ref{fig:ct_seeds} show, even on synthetic Scenario~A, uncapped \textsc{BOL-Adapt} ($1.5843 \pm 0.9987$ across 5 seeds) already underperforms Vanilla \textsc{BOL} ($1.0850 \pm 0.8040$) due to over-inflation ($c_t{\approx}9.01$).
+Only in the specially constructed deceptive-hill Scenario~B (where Vanilla is fixed at $c{=}0.1$) does large $c_t$ yield a clear benefit ($0.3199$ with $4/5$ optimum hits for \textsc{BOL-AdaptDiv} vs.\ $2.6361$ for Vanilla), and at $N{\ge}3200, q{=}16$ \textsc{BOL} achieves its expected wall-clock advantage ($3.26\times\text{--}5.30\times$ faster than sequential GP-BO).
 
 \section{Limitations and Future Work}
 \label{sec:limits}
 
-While our real scientific validation confirms strong accuracy across chemistry, materials, and aerodynamics pools, two practical limits emerge clearly from Table~\ref{tab:real_datasets}:
-(1)~\textbf{Noise-variance miscalibration in LOO inflation:} assuming a fixed $\sigma{=}0.22$ causes unconstrained $c_t$ to over-inflate on heteroscedastic real targets like ESOL; joint empirical-Bayes noise estimation ($\hat{\sigma}_t$) or shrinkage damping ($c_{\max}{=}2.0$) is recommended in practice; and
-(2)~\textbf{Pool-size crossover vs.\ GP-BO:} on small pools ($N{\le}1503, q{=}8$), exact GP-BO ($0.23\text{--}0.24$\,s) runs faster than $p{=}193$ RFF \textsc{BOL} ($0.40\text{--}0.54$\,s, $0.48\text{--}0.57\times$), confirming that \textsc{BOL}'s $3.4\text{--}4.6\times$ wall-clock advantage (Table~\ref{tab:primary}) targets larger screening libraries ($N{\ge}3200$, $q{\ge}16$, or sharded $10^5$-scale docking and Perturb-seq pools \citep{eriksson2019scalable,wang2026bol}).
+Three main limitations govern this technical note:
+(1)~\textbf{Fixed-$\sigma$ noise miscalibration:} Eq.~\eqref{eq:ct} treats all excess LOO error above fixed $\sigma^2$ as structural misspecification, causing uncapped $c_t$ to over-explore on noisy real datasets like ESOL; joint empirical-Bayes estimation of $\hat{\sigma}_t$ alongside shrinkage damping ($c_{\max}{\le}2.0$) is needed before adaptive inflation can match or beat fixed-$c$ \textsc{BOL} on noisy pools;
+(2)~\textbf{Small-pool regime:} On pools of size $N{\le}1503$ with $q{=}8$, Kriging-Believer GP-BO is both more accurate and roughly $2\times$ faster than RFF \textsc{BOL}; testing on genuinely large pools ($N{\ge}10^4\text{--}10^5$, $q{\ge}16$, cf.\ \citet{eriksson2019scalable,wang2026bol}) is necessary to evaluate where \textsc{BOL-Div} or capped \textsc{BOL-AdaptDiv} provides net practical value; and
+(3)~\textbf{Benchmark saturation:} NASA Airfoil ($N{=}1503, d{=}5$) is too easy at $q{=}8 \times 10$ rounds and should be replaced by harder higher-dimensional real benchmarks.
+
+\section{Reproducibility and Acknowledgements}
+\label{sec:repro}
+
+\paragraph{Reproducibility.}
+Every real-dataset headline number traces to \texttt{runpod/runpod\_results/bol\_real\_results.json} under \texttt{datasets.\{esol,concrete,airfoil\}.methods.<method>.\{final\_regret\_mean,final\_regret\_std,mean\_c\_t,mean\_hyp\_angle\_deg,mean\_wall\_time\_s\}} and \texttt{datasets.*.comparisons.*}.
+Synthetic single-seed metrics trace to \texttt{benchmark\_results.json} under \texttt{labs.06\_bol\_optimizer.result.\{scenario\_a,scenario\_b\}.methods.<method>.*} and 5-seed metrics trace to \texttt{papers/supplemental\_metrics.json} under \texttt{06\_bol\_multiseed.\{scenario\_a,scenario\_b\}.*}.
+
+\paragraph{Acknowledgements.}
+AI coding assistants were used to write code, run benchmark scripts, and draft and edit portions of this technical note; all reported numbers were checked programmatically against the committed JSON artifacts.
 
 \section{Conclusion}
-We closed both Appendix~E open problems of \textsc{BOL} \citep{wang2026bol} while preserving $O(1)$-round sharded decomposability: exact Sherman--Morrison LOO residuals calibrate inflation online (\textsc{BOL-Adapt}), Mezzadri Haar-QR antipodal pairing maximizes angular coverage (\textsc{BOL-Div}), and symmetric pair inflation (\textsc{BOL-AdaptDiv}) guarantees exact zero mean drift.
-Validating across synthetic stress tests and 10 seeds of MoleculeNet ESOL, UCI Concrete, and NASA Airfoil establishes \textsc{BOL-Div} as a 10/10 exact-optimum optimizer on Concrete/Airfoil and demonstrates that damping $c_{\max}{=}2.0$ eliminates real-world LOO over-inflation on ESOL ($3.1\times$ regret reduction).
+Integrating textbook Sherman--Morrison LOO residual scaling and Haar-QR antipodal sampling into \textsc{BOL} yields a primarily cautionary real-data result: on MoleculeNet ESOL, UCI Concrete, and NASA Airfoil ($N{\le}1503, q{=}8$), standard GP-BO beats or ties every \textsc{BOL} variant in roughly half the wall time, Airfoil saturates at $0.0000$ for all non-random methods, and uncapped online LOO inflation (\textsc{BOL-Adapt}) degrades ESOL regret $\sim 15\times$ over Vanilla \textsc{BOL} ($0.1770$ vs.\ $0.0115$).
+Imposing a tight cap ($c_{\max}{=}2.0$) cuts \textsc{BOL-AdaptDiv}'s ESOL regret $3.1\times$ ($0.0792{\to}0.0253$), indicating that bounded inflation (or fixed-$c$ \textsc{BOL-Div}) is necessary whenever \textsc{BOL} is applied to noisy real targets.
 
 \bibliographystyle{plainnat}
 \bibliography{references}

@@ -220,6 +220,32 @@ class TestRunPodKitStatic(unittest.TestCase):
                 )
 
 
+    def test_upstream_drafts_exist_hygiene_and_word_budget(self) -> None:
+        issue_path = RUNPOD_DIR / "upstream" / "treecode_ucb_cap_issue.md"
+        note_path = RUNPOD_DIR / "upstream" / "looking_without_seeing_note.md"
+        self.assertTrue(issue_path.is_file(), "Missing treecode_ucb_cap_issue.md")
+        self.assertTrue(note_path.is_file(), "Missing looking_without_seeing_note.md")
+
+        issue_txt = issue_path.read_text(encoding="utf-8")
+        note_txt = note_path.read_text(encoding="utf-8")
+        self.assertLess(len(issue_txt.split()), 400, "treecode_ucb_cap_issue.md must be under 400 words")
+        self.assertIn("ucb_cap", issue_txt)
+        self.assertIn("Qwen/Qwen2.5-7B-Instruct", issue_txt)
+        self.assertIn("0.8569", issue_txt)
+        self.assertIn("Raidh Shaaz Waleed", issue_txt)
+
+        self.assertIn("arXiv:2612.18988", note_txt)
+        self.assertIn("Qwen/Qwen2.5-VL-3B-Instruct", note_txt)
+        self.assertIn("n = 30", note_txt)
+        self.assertIn("96.67%", note_txt)
+        self.assertIn("30.00%", note_txt)
+        self.assertIn("Raidh Shaaz Waleed", note_txt)
+
+        for txt in (issue_txt, note_txt):
+            self.assertNotIn("@", txt, "No email addresses in upstream drafts")
+            self.assertNotRegex(txt, r"rpa_[A-Za-z0-9]{10,}|pypi-[A-Za-z0-9_-]{10,}")
+
+
 class TestRunPodDryRuns(unittest.TestCase):
     """End-to-end zero-GPU `--dry-run` tests for all 3 validation scripts."""
 

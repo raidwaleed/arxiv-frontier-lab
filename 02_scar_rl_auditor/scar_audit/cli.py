@@ -136,6 +136,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
             "(arXiv:2612.18954 + Axis G symbolic skeleton extension)."
         ),
     )
+    from . import __version__
+
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument(
         "-i",
         "--input",

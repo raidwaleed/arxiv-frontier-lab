@@ -1,18 +1,19 @@
 # RunPod Real-GPU Validation Kit
 
-Turnkey, zero-friction **RunPod Real-GPU Validation Kit** to obtain 100% real-GPU, real-model empirical evidence and verify our two upstream patches (`treecode-attention` & `looking-without-seeing`) on a single **RTX 4090 (24 GB, ~$0.40/hr)** or **A100 (80 GB)** Pod.
+Turnkey **RunPod Real-GPU Validation Kit** to run empirical checks and verify our two upstream patches (`treecode-attention` & `looking-without-seeing`) on a single **RTX 4090 (24 GB)** or **A100 (80 GB)** Pod. Archived outputs live in `runpod_results/`, and unsubmitted upstream drafts live in `upstream/`.
 
 ---
 
-## What This Kit Validates
+## What This Kit Measures
 
-| Component | Real Model / Dataset | What It Proves | Output Artifact |
+| Component | Real Model / Dataset | What It Measures | Output Artifact |
 | :--- | :--- | :--- | :--- |
-| **`01_validate_treecode_gpu.py`** | **`Qwen/Qwen2.5-7B-Instruct`** (4k–16k post-RoPE KV) + patched upstream Triton kernel | 1-Float Radial Crest-Factor Outlier Guard rescues Decoy-Cluster (Samuelson dilution) **and** 5th-PC orthogonal needles (`0% → 100%` recall) with ~0% prose overhead + 4-Bit P2P VRAM compression + live Triton kernel µs latency | `treecode_gpu_results.json` |
-| **`02_validate_question_first_vlm.py`** | **`Qwen/Qwen2.5-VL-3B-Instruct`** (or `7B`) on deterministic 30-item PIL VQA (plus optional `--dataset aokvqa`/`mmstar`) | Tests *Looking Without Seeing*'s untested Discussion hypothesis: `[Q, I, G]` forces `V→Q == 0`, collapses QA accuracy & spikes `ΔH` under static post-prefill eviction, while `QuestionFirstGuard` & Adaptive Re-hydration restore full accuracy | `vlm_question_first_results.json` |
-| **`03_validate_bol_real_datasets.py`** | **MoleculeNet ESOL** (1,128 molecules), **UCI Concrete** (1,030 mixes), **NASA Airfoil** (1,503 assays), 10 seeds | Benchmarks `Vanilla BOL`, `BOL-Adapt`, `BOL-Div`, `BOL-AdaptDiv` vs Kriging Believer `GP-BO` and `Random Search` on real scientific tabular pools | `bol_real_results.json` |
-| **`patches/treecode_outlier_guard.patch`** | `gitlab.inria.fr/bramas/treecode-attention` | Clean `git apply` patch adding 1-float `r_max_eff` to `birch_treecode.py`, `gpu_birch_builder.py`, and Triton kernels in `triton_treecode.py` | Verified via `git apply --check` |
+| **`01_validate_treecode_gpu.py`** | **`Qwen/Qwen2.5-7B-Instruct`** (8192-token post-RoPE KV) + patched upstream Triton kernel | Natural prose false-trigger rate (`0/895` leaves), upstream `ucb_cap = 9.0` clamp on planted decoy & 5th-PC probes, uniform 4-bit P2P VRAM & Layer-14 error trade-off, and patched Triton kernel latency/parity | `treecode_gpu_results.json` |
+| **`02_validate_question_first_vlm.py`** | **`Qwen/Qwen2.5-VL-3B-Instruct`** (or `7B`) on self-generated 30-item PIL VQA (plus optional `--dataset aokvqa`/`mmstar`) | Measures how `[Q, I, G]` vs `[I, Q, G]` behaves under post-prefill visual KV eviction (`V->Q = 0`, QA accuracy drop, `Delta H`, `QuestionFirstGuard`, and uncalibrated `Adaptive` heuristic) | `vlm_question_first_results.json` |
+| **`03_validate_bol_real_datasets.py`** | **MoleculeNet ESOL** (1,128 molecules), **UCI Concrete** (1,030 mixes), **NASA Airfoil** (1,503 assays), 10 seeds | Benchmarks `Vanilla BOL`, `BOL-Adapt`, `BOL-Div`, `BOL-AdaptDiv` (uncapped & `c_max=2.0`) vs Kriging Believer `GP-BO` and `Random Search` on real scientific tabular pools | `bol_real_results.json` |
+| **`patches/treecode_outlier_guard.patch`** | `gitlab.inria.fr/bramas/treecode-attention` | Clean `git apply` patch adding configurable `ucb_cap` + 1-float `r_max_eff` to `birch_treecode.py`, `gpu_birch_builder.py`, and `triton_treecode.py` | Verified via `git apply --check` |
 | **`patches/looking_without_seeing_question_first.patch`** | `github.com/Mahyar-GH79/looking-without-seeing` | Clean `git apply` patch adding `experiments/question_first_knockout.py` matching `src/runner.py` conventions | Verified via `git apply --check` |
+| **`upstream/*.md`** | Drafts only (not submitted) | Concise `<400`-word bug report (`treecode_ucb_cap_issue.md`) and author note (`looking_without_seeing_note.md`) | Reviewed before any manual send |
 
 ---
 

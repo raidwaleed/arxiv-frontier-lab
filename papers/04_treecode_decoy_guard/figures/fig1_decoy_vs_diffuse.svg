@@ -35,7 +35,7 @@
 <rect x="469.0" y="388.0" width="46" height="2.0" fill="#7A3E9D" stroke="#2D343C" stroke-width="0.9"/>
 <text x="492.0" y="383.0" text-anchor="middle" font-size="10" font-weight="bold" fill="#2D343C">0.001</text>
 <text x="466.0" y="408" text-anchor="middle" font-size="11" fill="#2D343C">Outlier Guard</text>
-<text x="466.0" y="422" text-anchor="middle" font-size="11" fill="#2D343C">(Ours, +1f)</text>
+<text x="466.0" y="422" text-anchor="middle" font-size="11" fill="#2D343C">(+1 float)</text>
 <rect x="344" y="72" width="206" height="44" fill="#FFFFFF" fill-opacity="0.95" stroke="#CCCCCC"/>
 <rect x="352" y="81" width="12" height="10" fill="#C02A2A"/>
 <text x="370" y="90" font-size="10.5" fill="#2D343C">High-z Decoy (z=7.75σ, n=62)</text>

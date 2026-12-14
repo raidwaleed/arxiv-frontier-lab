@@ -632,6 +632,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
             "and Ollama /v1/chat/completions endpoints."
         ),
     )
+    from . import __version__
+
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument(
         "--base-url",
         required=True,

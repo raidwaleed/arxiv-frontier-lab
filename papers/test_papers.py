@@ -391,6 +391,43 @@ class TestLatexAndBibtexIntegrity(unittest.TestCase):
     def test_paper06_latex_and_bibtex(self) -> None:
         self._audit_paper(PAPER06_DIR, min_inputs=3)
 
+    def test_honesty_author_disclosure_reproducibility_and_versions(self) -> None:
+        banned_re = re.compile(
+            r"\b(production-safe|empirical disproof|formal proof|resolve[sd]? (?:this|the) conjecture|provably)\b",
+            re.IGNORECASE,
+        )
+        for pdir in (PAPER03_DIR, PAPER04_DIR, PAPER06_DIR):
+            main_path = os.path.join(pdir, "main.tex")
+            with open(main_path, "r", encoding="utf-8") as fh:
+                txt = fh.read()
+            # Author must be Raidh Shaaz Waleed with no email address
+            auth_m = re.search(r"\\author\{(.*?)\}", txt, re.DOTALL)
+            self.assertIsNotNone(auth_m, f"Missing \\author block in {main_path}")
+            auth_body = auth_m.group(1)
+            self.assertIn("Raidh Shaaz Waleed", auth_body)
+            self.assertNotIn("@", auth_body, f"Email address not allowed in \\author of {main_path}")
+            # Required sections: Related Work, Reproducibility, AI coding assistant disclosure
+            self.assertIn("\\section{Related Work}", txt, f"Missing Related Work in {main_path}")
+            self.assertIn("\\paragraph{Reproducibility.}", txt, f"Missing Reproducibility in {main_path}")
+            self.assertIn("AI coding assistants", txt, f"Missing AI disclosure in {main_path}")
+            # No overclaiming phrases or 100\% empirical prose claims
+            self.assertIsNone(banned_re.search(txt), f"Overclaiming phrase found in {main_path}")
+            self.assertNotIn("100\\%", txt, f"Avoid '100%' empirical prose claim in {main_path}")
+            self.assertNotIn("100.0\\%", txt, f"Avoid '100.0%' empirical prose claim in {main_path}")
+
+        # Verify version consistency (0.2.1) across the 3 PyPI-published packages
+        for pkg_dir, mod_file in (
+            ("01_receipts_ledger", os.path.join("01_receipts_ledger", "receipts_mcp", "mcp_server.py")),
+            ("02_scar_rl_auditor", os.path.join("02_scar_rl_auditor", "scar_audit", "__init__.py")),
+            ("06_bol_optimizer", os.path.join("06_bol_optimizer", "bol_opt", "__init__.py")),
+        ):
+            with open(os.path.join(REPO_ROOT, pkg_dir, "pyproject.toml"), "r", encoding="utf-8") as fh:
+                pyproj = fh.read()
+            self.assertIn('version = "0.2.1"', pyproj, f"Version mismatch in {pkg_dir}/pyproject.toml")
+            with open(os.path.join(REPO_ROOT, mod_file), "r", encoding="utf-8") as fh:
+                mod_src = fh.read()
+            self.assertIn('"0.2.1"', mod_src, f"Version mismatch in {mod_file}")
+
 
 class TestPaper03ZeroHallucinatedMetrics(unittest.TestCase):
     @classmethod
@@ -560,11 +597,11 @@ class TestPaper04ZeroHallucinatedMetrics(unittest.TestCase):
             self.assertAlmostEqual(_clean_num(row[3]), m["leaf_kl_div"], places=5, msg=f"NIAH kl {k}")
             self.assertAlmostEqual(_clean_num(row[4]), m["p2p_token_fraction"] * 100.0, places=2, msg=f"NIAH p2p {k}")
             self.assertAlmostEqual(_clean_num(row[5]), m["p2_leaf_fraction"] * 100.0, places=2, msg=f"NIAH p2 {k}")
-            self.assertAlmostEqual(_clean_num(row[6]), 100.0, places=1)
+            self.assertIn("1/1", row[6])
 
         adv_keys = ["birch_drop", "birch_tc", "samuelson_beta", "birch_tc_outlier_guard"]
-        expected_recalls = [0.0, 0.0, 100.0, 100.0]
-        for offset, (k, rec_pct) in enumerate(zip(adv_keys, expected_recalls)):
+        expected_hits = ["0/1", "0/1", "1/1", "1/1"]
+        for offset, (k, hit_str) in enumerate(zip(adv_keys, expected_hits)):
             row = rows[9 + offset]
             m = adv[k]
             self.assertAlmostEqual(_clean_num(row[1]), m["rel_l2_error"], places=5, msg=f"Adv rel_l2 {k}")
@@ -572,18 +609,18 @@ class TestPaper04ZeroHallucinatedMetrics(unittest.TestCase):
             self.assertAlmostEqual(_clean_num(row[3]), m["leaf_kl_div"], places=5, msg=f"Adv kl {k}")
             self.assertAlmostEqual(_clean_num(row[4]), m["p2p_token_fraction"] * 100.0, places=2, msg=f"Adv p2p {k}")
             self.assertAlmostEqual(_clean_num(row[5]), m["p2_leaf_fraction"] * 100.0, places=2, msg=f"Adv p2 {k}")
-            self.assertAlmostEqual(_clean_num(row[6]), rec_pct, places=1)
+            self.assertIn(hit_str, row[6])
 
         fpc_expected = [
-            (fpc["vanilla_rel_l2"], fpc["vanilla_cosine_sim"], fpc["vanilla_p2p_recall"] * 100.0),
-            (fpc["samuelson_rel_l2"], fpc["samuelson_cosine_sim"], fpc["samuelson_p2p_recall"] * 100.0),
-            (fpc["outlier_guard_rel_l2"], fpc["outlier_guard_cosine_sim"], fpc["outlier_guard_p2p_recall"] * 100.0),
+            (fpc["vanilla_rel_l2"], fpc["vanilla_cosine_sim"], "1/1" if fpc["vanilla_p2p_recall"] >= 0.5 else "0/1"),
+            (fpc["samuelson_rel_l2"], fpc["samuelson_cosine_sim"], "1/1" if fpc["samuelson_p2p_recall"] >= 0.5 else "0/1"),
+            (fpc["outlier_guard_rel_l2"], fpc["outlier_guard_cosine_sim"], "1/1" if fpc["outlier_guard_p2p_recall"] >= 0.5 else "0/1"),
         ]
-        for offset, (rl2, cos, rec) in enumerate(fpc_expected):
+        for offset, (rl2, cos, hit_str) in enumerate(fpc_expected):
             row = rows[13 + offset]
             self.assertAlmostEqual(_clean_num(row[1]), rl2, places=5)
             self.assertAlmostEqual(_clean_num(row[2]), cos, places=5)
-            self.assertAlmostEqual(_clean_num(row[6]), rec, places=1)
+            self.assertIn(hit_str, row[6])
 
     def test_vram_table_and_prose_match_benchmark_results(self) -> None:
         dp = self.bench["labs"]["04_treecode_attention"]["result"]["scenarios"]["diffuse_prose"]
@@ -650,17 +687,19 @@ class TestPaper04ZeroHallucinatedMetrics(unittest.TestCase):
             self.assertAlmostEqual(_clean_num(row[2]), dp["outlier_guard_1float"]["rel_l2"], places=4)
             self.assertAlmostEqual(_clean_num(row[3]), dp["outlier_guard_4bit_p2p"]["rel_l2"], places=4)
 
-            # Decoy Van, Sam, Grd (each has L2 + recall %)
+            # Decoy Van, Sam, Grd (each has L2 + binary hit 0/1 or 1/1)
             for ci, mkey in enumerate(["vanilla_birch_tc", "samuelson_beta", "outlier_guard_1float"]):
                 nums = _clean_all_nums(row[4 + ci])
                 self.assertAlmostEqual(nums[0], dec[mkey]["rel_l2"], places=4, msg=f"{lk} decoy {mkey} L2")
-                self.assertAlmostEqual(nums[1], dec[mkey]["needle_p2p_recall"] * 100.0, places=1)
+                expected_hit = "1/1" if dec[mkey]["needle_p2p_recall"] >= 0.5 else "0/1"
+                self.assertIn(expected_hit, row[4 + ci])
 
             # 5th-PC Van, Sam, Grd
             for ci, mkey in enumerate(["vanilla_birch_tc", "samuelson_beta", "outlier_guard_1float"]):
                 nums = _clean_all_nums(row[7 + ci])
                 self.assertAlmostEqual(nums[0], pc5[mkey]["rel_l2"], places=4, msg=f"{lk} pc5 {mkey} L2")
-                self.assertAlmostEqual(nums[1], pc5[mkey]["needle_p2p_recall"] * 100.0, places=1)
+                expected_hit = "1/1" if pc5[mkey]["needle_p2p_recall"] >= 0.5 else "0/1"
+                self.assertIn(expected_hit, row[7 + ci])
 
             # 4-bit Offload compression vs FP16
             self.assertAlmostEqual(

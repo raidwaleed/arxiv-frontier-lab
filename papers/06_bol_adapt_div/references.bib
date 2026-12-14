@@ -1,5 +1,5 @@
 @article{wang2026bol,
-  author  = {Wang and Li},
+  author  = {Wang, Shengbo and Li, Ke},
   title   = {Traveling Light: A {Bayesian} Optimization Layer for Parallel Experimental Design},
   journal = {arXiv preprint arXiv:2612.18909},
   year    = {2026},
@@ -13,7 +13,8 @@
   volume  = {54},
   number  = {5},
   pages   = {592--604},
-  year    = {2007}
+  year    = {2007},
+  note    = {arXiv:math-ph/0609050}
 }
 
 @inproceedings{rahimi2007random,
@@ -24,13 +25,49 @@
   year      = {2007}
 }
 
+@inproceedings{yu2016orf,
+  author    = {Yu, Felix X. and Suresh, Ananda Theertha and Choromanski, Krzysztof and Holtmann-Rice, Daniel and Kumar, Sanjiv},
+  title     = {Orthogonal Random Features},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {29},
+  year      = {2016},
+  note      = {arXiv:1610.09072}
+}
+
+@inproceedings{choromanski2018geometry,
+  author    = {Choromanski, Krzysztof and Rowland, Mark and Sarl{\'o}s, Tam{\'a}s and Sindhwani, Vikas and Turner, Richard and Weller, Adrian},
+  title     = {The Geometry of Random Features},
+  booktitle = {International Conference on Artificial Intelligence and Statistics (AISTATS)},
+  pages     = {1--9},
+  year      = {2018},
+  url       = {https://proceedings.mlr.press/v84/choromanski18a.html}
+}
+
+@inproceedings{balandat2020botorch,
+  author    = {Balandat, Maximilian and Karrer, Brian and Jiang, Daniel R. and Daulton, Samuel and Letham, Benjamin and Wilson, Andrew Gordon and Bakshy, Eytan},
+  title     = {{BoTorch}: A Framework for Efficient {Monte-Carlo} {Bayesian} Optimization},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {33},
+  year      = {2020},
+  note      = {arXiv:1910.06403}
+}
+
+@article{depalma2019ats,
+  author  = {De Palma, Alessandro and Mendler-D{\"u}nner, Celestine and Parnell, Thomas and Anghel, Andreea and Pozidis, Haralampos},
+  title   = {Sampling Acquisition Functions for Batch {Bayesian} Optimization},
+  journal = {arXiv preprint arXiv:1903.09434},
+  year    = {2019},
+  url     = {https://arxiv.org/abs/1903.09434}
+}
+
 @incollection{ginsbourger2010kriging,
   author    = {Ginsbourger, David and Le Riche, Rodolphe and Carraro, Laurent},
   title     = {Kriging Is Well-Suited to Parallelize Optimization},
   booktitle = {Computational Intelligence in Expensive Optimization Problems},
   pages     = {131--162},
   publisher = {Springer},
-  year      = {2010}
+  year      = {2010},
+  doi       = {10.1007/978-3-642-10701-6_6}
 }
 
 @inproceedings{kandasamy2018parallelised,
@@ -38,14 +75,16 @@
   title     = {Parallelised {Bayesian} Optimisation via {Thompson} Sampling},
   booktitle = {International Conference on Artificial Intelligence and Statistics (AISTATS)},
   pages     = {133--142},
-  year      = {2018}
+  year      = {2018},
+  note      = {arXiv:1705.09236}
 }
 
 @book{rasmussen2006gaussian,
   author    = {Rasmussen, Carl Edward and Williams, Christopher K. I.},
   title     = {Gaussian Processes for Machine Learning},
   publisher = {MIT Press},
-  year      = {2006}
+  year      = {2006},
+  doi       = {10.7551/mitpress/3206.001.0001}
 }
 
 @article{allen1974press,
@@ -55,7 +94,8 @@
   volume  = {16},
   number  = {1},
   pages   = {125--127},
-  year    = {1974}
+  year    = {1974},
+  doi     = {10.1080/00401706.1974.10489157}
 }
 
 @article{sherman1950adjustment,
@@ -65,7 +105,50 @@
   volume  = {21},
   number  = {1},
   pages   = {124--127},
-  year    = {1950}
+  year    = {1950},
+  doi     = {10.1214/aoms/1177729893}
+}
+
+@article{dubrule1983cross,
+  author  = {Dubrule, Olivier},
+  title   = {Cross Validation of Kriging in a Unique Neighborhood},
+  journal = {Journal of the International Association for Mathematical Geology},
+  volume  = {15},
+  number  = {6},
+  pages   = {687--699},
+  year    = {1983},
+  doi     = {10.1007/BF01033232}
+}
+
+@article{sundararajan2001predictive,
+  author  = {Sundararajan, S. and Keerthi, S. S.},
+  title   = {Predictive Approaches for Choosing Hyperparameters in {Gaussian} Processes},
+  journal = {Neural Computation},
+  volume  = {13},
+  number  = {5},
+  pages   = {1103--1118},
+  year    = {2001},
+  doi     = {10.1162/08997660151134343}
+}
+
+@article{bachoc2013cross,
+  author  = {Bachoc, Fran{\c c}ois},
+  title   = {Cross Validation and Maximum Likelihood Estimations of Hyper-Parameters of {Gaussian} Processes with Model Misspecification},
+  journal = {Computational Statistics \& Data Analysis},
+  volume  = {66},
+  pages   = {55--69},
+  year    = {2013},
+  doi     = {10.1016/j.csda.2013.03.016}
+}
+
+@inproceedings{bogunovic2021misspecified,
+  author    = {Bogunovic, Ilija and Krause, Andreas},
+  title     = {Misspecified {Gaussian} Process Bandit Optimization},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {34},
+  pages     = {3004--3015},
+  year      = {2021},
+  note      = {arXiv:2111.05008}
 }
 
 @inproceedings{srinivas2010gaussian,
@@ -73,7 +156,8 @@
   title     = {Gaussian Process Optimization in the Bandit Setting: No Regret and Experimental Design},
   booktitle = {International Conference on Machine Learning (ICML)},
   pages     = {1015--1022},
-  year      = {2010}
+  year      = {2010},
+  note      = {arXiv:0912.3995}
 }
 
 @article{thompson1933likelihood,
@@ -83,7 +167,8 @@
   volume  = {25},
   number  = {3/4},
   pages   = {285--294},
-  year    = {1933}
+  year    = {1933},
+  doi     = {10.2307/2332286}
 }
 
 @inproceedings{wilson2020efficiently,
@@ -91,7 +176,8 @@
   title     = {Efficiently Sampling Functions from {Gaussian} Process Posteriors},
   booktitle = {International Conference on Machine Learning (ICML)},
   pages     = {10292--10302},
-  year      = {2020}
+  year      = {2020},
+  note      = {arXiv:2002.09309}
 }
 
 @inproceedings{eriksson2019scalable,
@@ -99,22 +185,19 @@
   title     = {Scalable Global Optimization via Local {Bayesian} Optimization},
   booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
   volume    = {32},
-  year      = {2019}
+  year      = {2019},
+  note      = {arXiv:1910.01739}
 }
 
-@inproceedings{choromanski2018geometry,
-  author    = {Choromanski, Krzysztof and Rowland, Mark and Sarl{\'o}s, Tam{\'a}s and Sindhwani, Vikas and Turner, Richard and Weller, Adrian},
-  title     = {The Geometry of Random Features},
-  booktitle = {International Conference on Artificial Intelligence and Statistics (AISTATS)},
-  pages     = {1--9},
-  year      = {2018}
-}
-
-@book{owen2013monte,
-  author    = {Owen, Art B.},
-  title     = {Monte Carlo Theory, Methods and Examples},
-  publisher = {Stanford University},
-  year      = {2013}
+@article{hammersley1956antithetic,
+  author  = {Hammersley, J. M. and Morton, K. W.},
+  title   = {A New {Monte Carlo} Technique: Antithetic Variates},
+  journal = {Mathematical Proceedings of the Cambridge Philosophical Society},
+  volume  = {52},
+  number  = {3},
+  pages   = {449--475},
+  year    = {1956},
+  doi     = {10.1017/S0305004100031455}
 }
 
 @article{delaney2004esol,
@@ -124,7 +207,8 @@
   volume  = {44},
   number  = {3},
   pages   = {1000--1005},
-  year    = {2004}
+  year    = {2004},
+  doi     = {10.1021/ci034243x}
 }
 
 @article{wu2018moleculenet,
@@ -134,7 +218,8 @@
   volume  = {9},
   number  = {2},
   pages   = {513--530},
-  year    = {2018}
+  year    = {2018},
+  doi     = {10.1039/C7SC02664A}
 }
 
 @article{yeh1998concrete,
@@ -144,7 +229,8 @@
   volume  = {28},
   number  = {12},
   pages   = {1797--1808},
-  year    = {1998}
+  year    = {1998},
+  doi     = {10.1016/S0008-8846(98)00165-3}
 }
 
 @techreport{brooks1989airfoil,
